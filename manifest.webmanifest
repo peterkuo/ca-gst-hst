@@ -1,7 +1,7 @@
 {
-  "name": "ca-gst-hst",
-  "short_name": "ca-gst-hst",
-  "lang": "en",
+  "name": "Canada GST/PST/HST Calc",
+  "short_name": "CA Tax Calc",
+  "lang": "en-CA",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -2,7 +2,8 @@
 
 // Adapt this guard when replacing the counter. Preserve any work in progress.
 function canApplyUpdate() {
-  return count === 0;
+  if (typeof hasActiveWork === 'function') return !hasActiveWork();
+  return true;
 }
 
 const installedMode = navigator.standalone === true ||
@@ -16,7 +17,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
   function report(key) {
     status.dataset.text = key;
-    status.textContent = messages[document.documentElement.lang][key];
+    status.textContent = messages[document.documentElement.lang.split('-')[0]]?.[key] || messages.en[key];
   }
 
   // On a first, uncontrolled visit the network has already supplied this page.
@@ -27,7 +28,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hint = document.querySelector('[data-text="browserUpdates"]');
   if (installedMode && hint) {
     hint.dataset.text = 'updates';
-    hint.textContent = messages[document.documentElement.lang].updates;
+    const langKey = document.documentElement.lang.split('-')[0];
+    hint.textContent = (messages[langKey] || messages.en).updates;
   }
   button.hidden = !installedMode;
   button.onclick = async () => {
@@ -89,13 +91,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   if (typeof window === 'undefined' || location.origin !== 'https://peterkuo.github.io' ||
       !['/ca-gst-hst/', '/ca-gst-hst/index.html'].includes(location.pathname)) return;
   const labels = {
-    en: 'Online page views only', 'zh-TW': '只統計線上頁面瀏覽', 'zh-CN': '仅统计在线页面浏览',
-    ja: 'オンラインのページ閲覧のみ', ko: '온라인 페이지 조회만 집계',
-    es: 'Solo visitas en línea', pt: 'Apenas visitas online', fr: 'Consultations en ligne uniquement',
-    de: 'Nur Online-Seitenaufrufe', it: 'Solo visualizzazioni online', ru: 'Только просмотры онлайн',
-    tr: 'Yalnızca çevrimiçi sayfa görüntülemeleri', ar: 'مشاهدات الصفحة عبر الإنترنت فقط',
-    hi: 'केवल ऑनलाइन पेज व्यू', bn: 'শুধু অনলাইন পৃষ্ঠা দর্শন',
-    id: 'Hanya kunjungan halaman daring', vi: 'Chỉ đếm lượt xem trực tuyến', th: 'นับเฉพาะการเข้าชมหน้าออนไลน์'
+    en: 'Online page views only',
+    fr: 'Consultations en ligne uniquement'
   };
   function notice() {
     const status = document.getElementById('updateStatus');
@@ -105,7 +102,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     note.style.display = 'block';
     note.style.overflowWrap = 'anywhere';
     function translate() {
-      const lang = document.documentElement.lang.replace(/^zh-Hant.*$/, 'zh-TW').replace(/^zh-Hans.*$/, 'zh-CN');
+      const lang = document.documentElement.lang.split('-')[0];
       note.textContent = (labels[lang] || labels.en) + ' · GoatCounter';
     }
     translate();
