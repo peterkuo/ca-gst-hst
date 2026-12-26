@@ -33,3 +33,11 @@
 
 - Beta 轉正式版前待辦：補齊全 18 語系 UI 翻譯（解除 Beta 雙語暫緩）、通過 5 角色黑盒假人驗貨（Persona QA）、並進行 iOS/Android 實機安裝與橫直向手勢複測。
 - 稅率常數基準：2026 年 CRA 及各省公開費率（含 NS 2025-04-01 起 HST 14%、QC QST 9.975% 非複利），每年初或各省預算案異動時需複核 `tax.js`。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-26T11:04:31.340Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ca-gst-hst（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ca-gst-hst/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ca-gst-hst --sync --queue` 投遞至 `webApps` 待合批收錄。
