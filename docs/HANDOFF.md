@@ -41,3 +41,7 @@
 - **正式網址**：https://peterkuo.github.io/ca-gst-hst/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs ca-gst-hst --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## Wave 3 回補（v002）
+- 2026-12-27：補齊 `style.css` 中 `#toast:not(:popover-open):not(.show)` 的 `display: none;`（R098/R154），升版至 `v002`、重建 `offline.html` 並封存 `history/v001.html`。
+- 驗收：`tools/verify.mjs` 21/21 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 PASS。

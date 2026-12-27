@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Canada GST/PST/HST Calc — instant forward and reverse sales tax calculator for all 13 Canadian provinces and territories, plus CRA $30,000 small-supplier registration tracker.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Canada GST/PST/HST Calc">
+  <meta property="og:description" content="Instant forward/reverse GST, PST, QST, and HST calculator across all 13 Canadian provinces and territories, plus $30k CRA small-supplier tracker.">
+  <title>Canada GST/PST/HST Calc</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-muted: #eeece2;
+  --ink: #242d26;
+  --muted: #566158;
+  --accent: #2c4c3e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e6eee9;
+  --warn: #8c4318;
+  --warn-bg: #f8ece3;
+  --danger: #8f2d24;
+  --danger-bg: #f9e6e4;
+  --line: #dcdad0;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(32px, 5svh, 58px); }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 20px; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 42rem);
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.brand strong {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.release-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+  user-select: text;
+}
+
+.region-badge {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+button, select, input[type="text"], #offline {
+  font: inherit;
+  color: inherit;
+  border-radius: var(--radius);
+  min-height: var(--tap-min);
+  touch-action: manipulation;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+button:active { filter: brightness(0.93); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#help {
+  background: var(--surface-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface-muted);
+  border-radius: 14px;
+}
+
+.tabs [role="tab"] {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  border-radius: 10px;
+  min-height: var(--tap-min);
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #00000012;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label, .field-label, .q-field label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+select {
+  width: 100%;
+  background: var(--surface);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 6px 11px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.seg button {
+  font-size: 0.9rem;
+  line-height: 1.25;
+  padding: 8px 10px;
+  background: var(--bg);
+}
+
+.seg button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.money-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  padding: 2px 6px 2px 12px;
+}
+
+.money-row:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent-soft);
+}
+
+.currency-prefix {
+  color: var(--muted);
+  font-weight: 600;
+  user-select: none;
+}
+
+.money-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 8px 4px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-row input[type="text"]:focus-visible {
+  outline: none;
+}
+
+.quiet-btn {
+  background: var(--surface-muted);
+  border-color: transparent;
+  font-size: 0.88rem;
+  min-height: 44px;
+}
+
+.headline-box {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.headline-label {
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.headline-value {
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.breakdown {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.bk-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.96rem;
+}
+
+.bk-row dt { color: var(--muted); }
+.bk-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.bk-tax-group {
+  display: grid;
+  gap: 6px;
+}
+
+.bk-sub {
+  font-size: 0.84rem;
+  color: var(--muted);
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-total-tax, .bk-grand {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.bk-grand dt, .bk-grand dd {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.province-note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.primary-btn {
+  flex: 1 1 11rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.secondary-btn {
+  flex: 1 1 9rem;
+  background: var(--surface-muted);
+  border-color: var(--line);
+  font-weight: 500;
+}
+
+.compare-card summary {
+  font-weight: 600;
+  cursor: pointer;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  list-style: none;
+}
+
+.compare-card summary::before {
+  content: "▸";
+  margin-inline-end: 8px;
+  transition: transform 0.15s ease;
+}
+
+.compare-card[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-table th, .compare-table td {
+  padding: 7px 6px;
+  border-top: 1px solid var(--line);
+  text-align: start;
+}
+
+.compare-table th {
+  color: var(--muted);
+  font-weight: 600;
+  border-top: 0;
+}
+
+.compare-table .num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.compare-table tr.selected-row {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1.06rem;
+}
+
+.tracker-head {
+  display: grid;
+  gap: 10px;
+}
+
+.gauge-box {
+  display: grid;
+  gap: 6px;
+}
+
+.gauge-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+.gauge-track {
+  height: 10px;
+  background: var(--surface-muted);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.gauge-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.gauge-fill.warn { background: var(--warn); }
+.gauge-fill.danger { background: var(--danger); }
+
+.gauge-delta {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.verdict-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  display: grid;
+  gap: 4px;
+}
+
+.verdict-box.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.verdict-box.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.verdict-box p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.quarter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .quarter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.q-field {
+  display: grid;
+  gap: 4px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap-min);
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.tracker-actions {
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.error-banner {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--danger-bg);
+  color: var(--danger);
+  display: grid;
+  gap: 8px;
+}
+
+.error-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+[hidden] { display: none !important; }
+
+dialog {
+  color: inherit;
+  width: min(92vw, 30rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 18px;
+}
+
+dialog::backdrop { background: #262d294d; }
+
+dialog form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+dialog h2 { margin: 0; font-size: 1.15rem; }
+dialog h3 { margin: 14px 0 4px; font-size: 0.96rem; }
+dialog p { margin: 4px 0 10px; font-size: 0.92rem; line-height: 1.5; }
+
+.dialog-section {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+
+.lang-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.dialog-share {
+  margin-top: 10px;
+}
+
+#offline {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+  text-decoration: none;
+  background: var(--surface-muted);
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+footer a, summary { color: var(--accent); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#update[hidden] { display: none; }
+#update {
+  width: 100%;
+  background: var(--surface-muted);
+  margin-top: 6px;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+#versions {
+  margin-block: 12px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#versions[open] { padding-bottom: 10px; }
+.current-version { font-weight: 600; }
+
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-muted);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+
+#toast {
+  position: fixed;
+  inset: auto auto calc(env(safe-area-inset-bottom, 0px) + 18px) 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 26rem);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 6px 20px #0003;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+#toast:not(:popover-open):not(.show) {
+  pointer-events: none;
+}
+
+#toast:popover-open, #toast.show {
+  opacity: 1;
+}
+
+#toastUndo {
+  min-height: 36px;
+  min-width: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="top-bar">
+      <div class="brand">
+        <strong data-text="appName">Canada GST/PST/HST Calc</strong>
+        <small class="release-meta" dir="ltr"><span id="version">v001</span> · Beta · by TaiOne</small>
+      </div>
+      <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+    </header>
+
+    <p class="region-badge" data-text="regionBadge">Canada · 13 Provinces &amp; Territories · 2026 CRA Rates</p>
+
+    <div id="errorFallback" class="error-banner" hidden role="alert">
+      <span data-text="errorBanner">Something went wrong displaying this calculation.</span>
+      <div class="error-actions">
+        <button id="errorReset" type="button" data-text="errorReset">Reset saved data</button>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Tax Calculator</button>
+      <button id="tabTracker" type="button" role="tab" aria-selected="false" aria-controls="panelTracker" data-text="tabTracker">$30k Tracker</button>
+    </div>
+
+    <section id="panelCalc" role="tabpanel" aria-labelledby="tabCalc">
+      <div class="card control-card">
+        <div class="field">
+          <label for="province" data-text="provinceLabel">Province or territory</label>
+          <select id="province"></select>
+          <div class="chip-row" aria-label="Quick province selection">
+            <button type="button" class="chip prov-chip" data-prov="ON">ON 13%</button>
+            <button type="button" class="chip prov-chip" data-prov="BC">BC 12%</button>
+            <button type="button" class="chip prov-chip" data-prov="QC">QC 14.975%</button>
+            <button type="button" class="chip prov-chip" data-prov="AB">AB 5%</button>
+            <button type="button" class="chip prov-chip" data-prov="NS">NS 14%</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label" data-text="directionLabel">Calculation mode</span>
+          <div class="seg" role="group">
+            <button id="dirFwd" type="button" aria-pressed="true" data-text="dirFwd">Add tax (Pre-tax → Total)</button>
+            <button id="dirRev" type="button" aria-pressed="false" data-text="dirRev">Extract tax (Total → Pre-tax)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="amount" data-text="amountLabel">Amount (CAD)</label>
+          <div class="money-row">
+            <span class="currency-prefix" dir="ltr">$</span>
+            <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="100.00" value="100">
+            <button id="clearAmount" type="button" class="quiet-btn" data-text="clear">Clear</button>
+          </div>
+          <div class="chip-row" aria-label="Preset amounts">
+            <button type="button" class="chip amt-chip" data-amt="50" dir="ltr">$50</button>
+            <button type="button" class="chip amt-chip" data-amt="100" dir="ltr">$100</button>
+            <button type="button" class="chip amt-chip" data-amt="500" dir="ltr">$500</button>
+            <button type="button" class="chip amt-chip" data-amt="1000" dir="ltr">$1,000</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card result-card" aria-live="polite">
+        <div class="headline-box">
+          <span id="primaryResultLabel" class="headline-label" data-text="primaryResultFwd">Total with tax (CAD)</span>
+          <output id="primaryResultValue" class="headline-value" dir="ltr">$113.00</output>
+        </div>
+
+        <dl class="breakdown">
+          <div class="bk-row">
+            <dt data-text="subtotalLabel">Pre-tax subtotal</dt>
+            <dd id="valSubtotal" dir="ltr">$100.00</dd>
+          </div>
+          <div id="taxRows" class="bk-tax-group"></div>
+          <div class="bk-row bk-total-tax">
+            <dt id="labelTotalTax">Total sales tax (13%)</dt>
+            <dd id="valTotalTax" dir="ltr">$13.00</dd>
+          </div>
+          <div class="bk-row bk-grand">
+            <dt data-text="grandTotalLabel">Total with tax</dt>
+            <dd id="valGrandTotal" dir="ltr">$113.00</dd>
+          </div>
+        </dl>
+
+        <p id="provinceNote" class="province-note" hidden></p>
+
+        <div class="action-row">
+          <button id="copySummary" type="button" class="primary-btn" data-text="copySummary">Copy breakdown</button>
+          <button id="shareLink" type="button" class="secondary-btn" data-text="shareLink">Share link</button>
+        </div>
+      </div>
+
+      <details id="compareDetails" class="card compare-card">
+        <summary data-text="compareAll">Compare across all 13 provinces &amp; territories</summary>
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col" data-text="colJurisdiction">Province / Territory</th>
+                <th scope="col" data-text="colType">Tax type</th>
+                <th scope="col" class="num" data-text="colRate">Rate</th>
+                <th scope="col" class="num" data-text="colTax">Tax</th>
+                <th scope="col" class="num" id="colResultHeader" data-text="colResult">Total</th>
+              </tr>
+            </thead>
+            <tbody id="compareBody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </section>
+
+    <section id="panelTracker" role="tabpanel" aria-labelledby="tabTracker" hidden>
+      <div class="card tracker-card">
+        <div class="tracker-head">
+          <h1 class="card-title" data-text="trackerHeading">CRA $30,000 Small-Supplier Tracker</h1>
+          <div class="field">
+            <label for="latestQuarter" data-text="latestQuarterLabel">Latest calendar quarter</label>
+            <select id="latestQuarter"></select>
+          </div>
+        </div>
+
+        <div class="gauge-box">
+          <div class="gauge-top">
+            <strong id="trackerSummary" class="tabular" dir="ltr">$0.00 / $30,000</strong>
+            <span id="trackerPct" class="tabular" dir="ltr">0.0%</span>
+          </div>
+          <div class="gauge-track" aria-hidden="true">
+            <div id="trackerFill" class="gauge-fill"></div>
+          </div>
+          <p id="trackerDelta" class="gauge-delta"></p>
+        </div>
+
+        <div id="trackerVerdict" class="verdict-box" aria-live="polite">
+          <strong id="verdictTitle"></strong>
+          <p id="verdictDetail"></p>
+        </div>
+
+        <div class="quarter-grid">
+          <div class="q-field">
+            <label id="labelQ0" for="q0">Q1</label>
+            <div class="money-row">
+              <span class="currency-prefix" dir="ltr">$</span>
+              <input id="q0" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+          <div class="q-field">
+            <label id="labelQ1" for="q1">Q2</label>
+            <div class="money-row">
+              <span class="currency-prefix" dir="ltr">$</span>
+              <input id="q1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+          <div class="q-field">
+            <label id="labelQ2" for="q2">Q3</label>
+            <div class="money-row">
+              <span class="currency-prefix" dir="ltr">$</span>
+              <input id="q2" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+          <div class="q-field">
+            <label id="labelQ3" for="q3">Q4</label>
+            <div class="money-row">
+              <span class="currency-prefix" dir="ltr">$</span>
+              <input id="q3" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+        </div>
+
+        <label class="check-row" for="isRideshare">
+          <input id="isRideshare" type="checkbox">
+          <span data-text="rideshareLabel">Taxi or commercial ride-sharing driver (Uber/Lyft — $0 threshold)</span>
+        </label>
+
+        <div class="action-row tracker-actions">
+          <button id="loadSample" type="button" class="secondary-btn" data-text="loadSample">Load sample</button>
+          <button id="resetTracker" type="button" class="quiet-btn" data-text="resetTracker">Reset quarters</button>
+        </div>
+      </div>
+
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </section>
+  </main>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-section">
+      <h3 data-text="helpSettingsTitle">Language &amp; Tax Reference</h3>
+      <div class="lang-row">
+        <label for="language" data-text="language">Language</label>
+        <select id="language" aria-label="Language"></select>
+      </div>
+      <div class="dialog-share">
+        <button id="dialogShare" type="button" class="secondary-btn" data-text="shareLink">Share link</button>
+      </div>
+    </div>
+
+    <div class="dialog-section">
+      <h3 data-text="helpRatesTitle">2026 Canadian Sales Tax Rules</h3>
+      <p data-text="helpRatesBody"></p>
+      <h3 data-text="helpTrackerTitle">CRA $30,000 Small-Supplier Rules</h3>
+      <p data-text="helpTrackerBody"></p>
+      <p class="disclaimer" data-text="disclaimer"></p>
+    </div>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">View TaiOne’s other apps ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-gst-hst&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="toastUndo" type="button" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Beta (A) hard region-locked app for Canada (CA): Canadian English & Canadian French.
+const messages = {
+  "en": {
+    "name": "English (Canada)",
+    "appName": "Canada GST/PST/HST Calc",
+    "regionBadge": "Canada · 13 Provinces & Territories · 2026 CRA Rates",
+    "tabCalc": "Tax Calculator",
+    "tabTracker": "$30k Tracker",
+    "provinceLabel": "Province or territory",
+    "directionLabel": "Calculation mode",
+    "dirFwd": "Add tax (Pre-tax → Total)",
+    "dirRev": "Extract tax (Total → Pre-tax)",
+    "amountLabel": "Amount (CAD)",
+    "amountPlaceholder": "100.00",
+    "subtotalLabel": "Pre-tax subtotal",
+    "gstLabel": "Federal GST ({rate})",
+    "provTaxLabel": "{label} ({rate})",
+    "hstLabel": "HST ({rate})",
+    "hstSplit": "Includes {fedRate} federal ({fedAmt}) + {provRate} provincial ({provAmt})",
+    "nsNote": "Nova Scotia lowered HST from 15% to 14% on April 1, 2025.",
+    "qcNote": "Quebec QST (9.975%) is calculated on the pre-tax amount, alongside 5% GST.",
+    "totalTaxLabel": "Total sales tax ({rate})",
+    "grandTotalLabel": "Total with tax",
+    "primaryResultFwd": "Total with tax (CAD)",
+    "primaryResultRev": "Pre-tax amount (CAD)",
+    "copySummary": "Copy breakdown",
+    "shareLink": "Share link",
+    "compareAll": "Compare across all 13 provinces & territories",
+    "colJurisdiction": "Province / Territory",
+    "colType": "Tax type",
+    "colRate": "Rate",
+    "colTax": "Tax",
+    "colResult": "Total",
+    "colResultRev": "Pre-tax",
+    "disclaimer": "For local estimation only — not formal tax or legal advice. Based on 2026 CRA & provincial sales tax rates (incl. NS 14% HST effective Apr 1, 2025).",
+    "trackerHeading": "CRA $30,000 Small-Supplier Tracker",
+    "latestQuarterLabel": "Latest calendar quarter",
+    "thresholdSummary": "{total} of $30,000 CAD (rolling 4 quarters)",
+    "remainingText": "{amount} remaining under the $30,000 threshold",
+    "exceededText": "{amount} above the $30,000 threshold",
+    "rideshareLabel": "Taxi or commercial ride-sharing driver (Uber/Lyft — $0 threshold)",
+    "loadSample": "Load sample",
+    "resetTracker": "Reset quarters",
+    "undo": "Undo",
+    "copiedToast": "Tax breakdown copied.",
+    "linkCopiedToast": "Calculator link copied.",
+    "clearedToast": "Amount cleared.",
+    "resetToast": "Quarters reset to $0.",
+    "sampleLoadedToast": "Sample revenue loaded.",
+    "statusSmall": "Small supplier — registration optional",
+    "statusSmallDetail": "Rolling 4-quarter taxable revenue is under $30,000. Registration is optional unless you want to claim Input Tax Credits (ITCs).",
+    "statusNear": "Approaching $30,000 threshold ({pct}%)",
+    "statusNearDetail": "Only {remaining} left before exceeding $30,000 across 4 consecutive calendar quarters. Monitor upcoming invoices closely.",
+    "statusFourQ": "Exceeded $30,000 over 4 consecutive quarters",
+    "statusFourQDetail": "Triggered in {quarter}. Small-supplier status ends {ceaseDate}. Start charging GST/HST on {effectiveDate} and register within 29 days (by {deadlineDate}).",
+    "statusSingleQ": "Exceeded $30,000 in a single quarter ({quarter})",
+    "statusSingleQDetail": "You lose small-supplier status immediately on the sale that pushes {quarter} over $30,000. Charge GST/HST on that sale and register within 29 days.",
+    "statusRideshare": "Mandatory registration from $1",
+    "statusRideshareDetail": "Taxi and commercial ride-sharing services do not qualify for the $30,000 small-supplier exception under CRA rules.",
+    "q1Months": "Jan–Mar",
+    "q2Months": "Apr–Jun",
+    "q3Months": "Jul–Sep",
+    "q4Months": "Oct–Dec",
+    "helpSettingsTitle": "Language & Tax Reference",
+    "helpRatesTitle": "2026 Canadian Sales Tax Rules",
+    "helpRatesBody": "GST is 5% federally across Canada. HST combines federal GST (5%) and provincial tax in ON (13%), NS (14%, reduced Apr 1, 2025), NB (15%), NL (15%), and PE (15%). BC (7% PST), SK (6% PST), MB (7% RST), and QC (9.975% QST) apply provincial tax alongside 5% GST on the pre-tax price.",
+    "helpTrackerTitle": "CRA $30,000 Small-Supplier Rules",
+    "helpTrackerBody": "Two tests apply to gross worldwide taxable revenues (including zero-rated sales and associated businesses): (1) Exceeding $30,000 in a single calendar quarter requires immediate registration within 29 days. (2) Exceeding $30,000 over four consecutive calendar quarters ends small-supplier status at the end of the following month. Reference: canada.ca GST/HST small supplier guide.",
+    "otherApps": "View TaiOne’s other apps ↗",
+    "errorBanner": "Something went wrong displaying this calculation.",
+    "errorReset": "Reset saved data",
+    "errorReload": "Reload",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online."
+  },
+  "fr": {
+    "name": "Français (Canada)",
+    "appName": "Calculateur TPS/TVP/TVH Canada",
+    "regionBadge": "Canada · 13 provinces et territoires · Taux ARC 2026",
+    "tabCalc": "Calculateur",
+    "tabTracker": "Seuil 30 000 $",
+    "provinceLabel": "Province ou territoire",
+    "directionLabel": "Mode de calcul",
+    "dirFwd": "Ajouter les taxes (Avant taxes → Total)",
+    "dirRev": "Extraire les taxes (Total → Avant taxes)",
+    "amountLabel": "Montant (CAD)",
+    "amountPlaceholder": "100.00",
+    "subtotalLabel": "Sous-total avant taxes",
+    "gstLabel": "TPS fédérale ({rate})",
+    "provTaxLabel": "{label} ({rate})",
+    "hstLabel": "TVH ({rate})",
+    "hstSplit": "Comprend {fedRate} fédérale ({fedAmt}) + {provRate} provinciale ({provAmt})",
+    "nsNote": "La Nouvelle-Écosse a réduit sa TVH de 15 % à 14 % le 1er avril 2025.",
+    "qcNote": "Au Québec, la TVQ (9,975 %) est calculée sur le montant avant taxes, en plus de la TPS de 5 %.",
+    "totalTaxLabel": "Total des taxes ({rate})",
+    "grandTotalLabel": "Total avec taxes",
+    "primaryResultFwd": "Total avec taxes (CAD)",
+    "primaryResultRev": "Montant avant taxes (CAD)",
+    "copySummary": "Copier le détail",
+    "shareLink": "Partager le lien",
+    "compareAll": "Comparer les 13 provinces et territoires",
+    "colJurisdiction": "Province / Territoire",
+    "colType": "Régime",
+    "colRate": "Taux",
+    "colTax": "Taxes",
+    "colResult": "Total",
+    "colResultRev": "Avant taxes",
+    "disclaimer": "Estimation locale uniquement — ne constitue pas un avis fiscal ou juridique officiel. Selon les taux ARC et provinciaux 2026 (incl. TVH 14 % N.-É. dès avr. 2025).",
+    "trackerHeading": "Suivi petit fournisseur ARC (30 000 $)",
+    "latestQuarterLabel": "Dernier trimestre civil",
+    "thresholdSummary": "{total} sur 30 000 $ CAD (4 trimestres consécutifs)",
+    "remainingText": "{amount} restant sous le seuil de 30 000 $",
+    "exceededText": "{amount} au-dessus du seuil de 30 000 $",
+    "rideshareLabel": "Chauffeur de taxi ou covoiturage commercial (Uber/Lyft — seuil 0 $)",
+    "loadSample": "Charger un exemple",
+    "resetTracker": "Réinitialiser",
+    "undo": "Annuler",
+    "copiedToast": "Détail des taxes copié.",
+    "linkCopiedToast": "Lien du calculateur copié.",
+    "clearedToast": "Montant effacé.",
+    "resetToast": "Trimestres remis à 0 $.",
+    "sampleLoadedToast": "Exemple de revenus chargé.",
+    "statusSmall": "Petit fournisseur — inscription facultative",
+    "statusSmallDetail": "Vos revenus taxables sur 4 trimestres consécutifs sont sous 30 000 $. L’inscription reste facultative (sauf pour réclamer des CTI).",
+    "statusNear": "Proche du seuil de 30 000 $ ({pct} %)",
+    "statusNearDetail": "Il ne reste que {remaining} avant de dépasser 30 000 $ sur 4 trimestres civils consécutifs. Surveillez vos prochaines factures.",
+    "statusFourQ": "Seuil de 30 000 $ dépassé sur 4 trimestres consécutifs",
+    "statusFourQDetail": "Déclenché au {quarter}. Le statut de petit fournisseur prend fin le {ceaseDate}. Facturez la TPS/TVH dès le {effectiveDate} et inscrivez-vous sous 29 jours (avant le {deadlineDate}).",
+    "statusSingleQ": "Seuil de 30 000 $ dépassé en un seul trimestre ({quarter})",
+    "statusSingleQDetail": "Vous perdez le statut dès la vente qui fait dépasser 30 000 $ pour {quarter}. Percevez la TPS/TVH sur cette vente et inscrivez-vous sous 29 jours.",
+    "statusRideshare": "Inscription obligatoire dès le 1er dollar",
+    "statusRideshareDetail": "Les services de taxi et de covoiturage commercial sont exclus de l’exception de petit fournisseur de 30 000 $ selon l’ARC.",
+    "q1Months": "Janv.–mars",
+    "q2Months": "Avr.–juin",
+    "q3Months": "Juill.–sept.",
+    "q4Months": "Oct.–déc.",
+    "helpSettingsTitle": "Langue et référence fiscale",
+    "helpRatesTitle": "Règles de taxes canadiennes 2026",
+    "helpRatesBody": "La TPS fédérale est de 5 % partout au Canada. La TVH combine TPS (5 %) et part provinciale en ON (13 %), N.-É. (14 %, réduite le 1er avr. 2025), N.-B. (15 %), T.-N.-L. (15 %) et Î.-P.-É. (15 %). C.-B. (TVP 7 %), SK (TVP 6 %), MB (TVD 7 %) et QC (TVQ 9,975 %) appliquent la taxe provinciale avec la TPS sur le prix avant taxes.",
+    "helpTrackerTitle": "Règle du petit fournisseur de 30 000 $ (ARC)",
+    "helpTrackerBody": "Deux tests s’appliquent aux revenus taxables mondiaux bruts (y compris ventes détaxées et entreprises associées) : (1) Dépasser 30 000 $ en un trimestre civil impose l’inscription sous 29 jours. (2) Dépasser 30 000 $ sur 4 trimestres civils consécutifs met fin au statut à la fin du mois suivant. Source : guide ARC TPS/TVH.",
+    "otherApps": "Voir les autres applis de TaiOne ↗",
+    "errorBanner": "Une erreur est survenue lors de l’affichage du calcul.",
+    "errorReset": "Réinitialiser les données",
+    "errorReload": "Recharger",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez."
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// 2026 Canadian federal & provincial/territorial sales tax rates (in basis points where 1000 = 1%).
+// Nova Scotia reduced its HST from 15% to 14% effective April 1, 2025.
+// Quebec QST (9.975%) is calculated on the pre-tax price independently of federal GST (5%).
+const PROVINCES = Object.freeze([
+  { code: 'AB', en: 'Alberta', fr: 'Alberta', regime: 'GST', gstBps: 5000, provBps: 0, hstBps: 0, totalBps: 5000, provLabel: '' },
+  { code: 'BC', en: 'British Columbia', fr: 'Colombie-Britannique', regime: 'GST+PST', gstBps: 5000, provBps: 7000, hstBps: 0, totalBps: 12000, provLabel: 'PST' },
+  { code: 'MB', en: 'Manitoba', fr: 'Manitoba', regime: 'GST+RST', gstBps: 5000, provBps: 7000, hstBps: 0, totalBps: 12000, provLabel: 'PST/RST' },
+  { code: 'NB', en: 'New Brunswick', fr: 'Nouveau-Brunswick', regime: 'HST', gstBps: 0, provBps: 0, hstBps: 15000, hstFedBps: 5000, hstProvBps: 10000, totalBps: 15000, provLabel: 'HST' },
+  { code: 'NL', en: 'Newfoundland & Labrador', fr: 'Terre-Neuve-et-Labrador', regime: 'HST', gstBps: 0, provBps: 0, hstBps: 15000, hstFedBps: 5000, hstProvBps: 10000, totalBps: 15000, provLabel: 'HST' },
+  { code: 'NT', en: 'Northwest Territories', fr: 'Territoires du Nord-Ouest', regime: 'GST', gstBps: 5000, provBps: 0, hstBps: 0, totalBps: 5000, provLabel: '' },
+  { code: 'NS', en: 'Nova Scotia', fr: 'Nouvelle-Écosse', regime: 'HST', gstBps: 0, provBps: 0, hstBps: 14000, hstFedBps: 5000, hstProvBps: 9000, totalBps: 14000, provLabel: 'HST', noteKey: 'nsNote' },
+  { code: 'NU', en: 'Nunavut', fr: 'Nunavut', regime: 'GST', gstBps: 5000, provBps: 0, hstBps: 0, totalBps: 5000, provLabel: '' },
+  { code: 'ON', en: 'Ontario', fr: 'Ontario', regime: 'HST', gstBps: 0, provBps: 0, hstBps: 13000, hstFedBps: 5000, hstProvBps: 8000, totalBps: 13000, provLabel: 'HST' },
+  { code: 'PE', en: 'Prince Edward Island', fr: 'Île-du-Prince-Édouard', regime: 'HST', gstBps: 0, provBps: 0, hstBps: 15000, hstFedBps: 5000, hstProvBps: 10000, totalBps: 15000, provLabel: 'HST' },
+  { code: 'QC', en: 'Quebec', fr: 'Québec', regime: 'GST+QST', gstBps: 5000, provBps: 9975, hstBps: 0, totalBps: 14975, provLabel: 'QST' },
+  { code: 'SK', en: 'Saskatchewan', fr: 'Saskatchewan', regime: 'GST+PST', gstBps: 5000, provBps: 6000, hstBps: 0, totalBps: 11000, provLabel: 'PST' },
+  { code: 'YT', en: 'Yukon', fr: 'Yukon', regime: 'GST', gstBps: 5000, provBps: 0, hstBps: 0, totalBps: 5000, provLabel: '' }
+]);
+
+const PROVINCE_MAP = Object.freeze(Object.fromEntries(PROVINCES.map(p => [p.code, p])));
+const SMALL_SUPPLIER_THRESHOLD = 30000;
+const NEAR_THRESHOLD_RATIO = 0.8;
+
+function getProvince(code) {
+  return PROVINCE_MAP[String(code || '').toUpperCase()] || PROVINCE_MAP.ON;
+}
+
+function formatRatePercent(bps) {
+  const pct = bps / 1000;
+  if (Number.isInteger(pct)) return pct + '%';
+  return pct.toFixed(3).replace(/0+$/, '').replace(/\.$/, '') + '%';
+}
+
+function toCents(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round(Math.min(n, 999999999.99) * 100);
+}
+
+function calculateTax(provinceCode, amount, direction = 'fwd') {
+  const prov = getProvince(provinceCode);
+  const inputCents = toCents(amount);
+  const dir = direction === 'rev' ? 'rev' : 'fwd';
+
+  let subtotalCents = 0;
+  let gstCents = 0;
+  let provTaxCents = 0;
+  let hstCents = 0;
+  let hstFedCents = 0;
+  let hstProvCents = 0;
+  let totalTaxCents = 0;
+  let totalCents = 0;
+
+  if (dir === 'fwd') {
+    subtotalCents = inputCents;
+    if (prov.regime === 'HST') {
+      hstCents = Math.round((subtotalCents * prov.hstBps) / 100000);
+      hstFedCents = Math.round((subtotalCents * prov.hstFedBps) / 100000);
+      hstProvCents = hstCents - hstFedCents;
+      totalTaxCents = hstCents;
+    } else if (prov.provBps > 0) {
+      gstCents = Math.round((subtotalCents * prov.gstBps) / 100000);
+      provTaxCents = Math.round((subtotalCents * prov.provBps) / 100000);
+      totalTaxCents = gstCents + provTaxCents;
+    } else {
+      gstCents = Math.round((subtotalCents * prov.gstBps) / 100000);
+      totalTaxCents = gstCents;
+    }
+    totalCents = subtotalCents + totalTaxCents;
+  } else {
+    totalCents = inputCents;
+    subtotalCents = Math.round((totalCents * 100000) / (100000 + prov.totalBps));
+    totalTaxCents = totalCents - subtotalCents;
+    if (prov.regime === 'HST') {
+      hstCents = totalTaxCents;
+      hstFedCents = Math.round((hstCents * prov.hstFedBps) / prov.totalBps);
+      hstProvCents = hstCents - hstFedCents;
+    } else if (prov.provBps > 0) {
+      gstCents = Math.round((totalTaxCents * prov.gstBps) / prov.totalBps);
+      provTaxCents = totalTaxCents - gstCents;
+    } else {
+      gstCents = totalTaxCents;
+    }
+  }
+
+  return {
+    province: prov,
+    direction: dir,
+    inputCents,
+    subtotalCents,
+    gstCents,
+    provTaxCents,
+    hstCents,
+    hstFedCents,
+    hstProvCents,
+    totalTaxCents,
+    totalCents
+  };
+}
+
+function calculateAllProvinces(amount, direction = 'fwd') {
+  return PROVINCES.map(p => calculateTax(p.code, amount, direction));
+}
+
+function parseQuarterId(quarterId) {
+  const m = /^(\d{4})-Q([1-4])$/.exec(String(quarterId || ''));
+  if (!m) return { year: 2026, q: 4 };
+  return { year: Number(m[1]), q: Number(m[2]) };
+}
+
+function shiftQuarter(year, q, delta) {
+  const totalIndex = year * 4 + (q - 1) + delta;
+  const nextYear = Math.floor(totalIndex / 4);
+  const nextQ = ((totalIndex % 4) + 4) % 4 + 1;
+  return { year: nextYear, q: nextQ, id: `${nextYear}-Q${nextQ}` };
+}
+
+function quarterSequence(latestQuarterId) {
+  const { year, q } = parseQuarterId(latestQuarterId);
+  return [-3, -2, -1, 0].map(offset => shiftQuarter(year, q, offset));
+}
+
+function currentCalendarQuarterId(date = new Date()) {
+  const year = date.getFullYear();
+  const q = Math.floor(date.getMonth() / 3) + 1;
+  return `${year}-Q${q}`;
+}
+
+function quarterDateDeadlines(year, q) {
+  // End of trigger quarter -> end of following month -> effective next day -> +29 days
+  const endMonthIndex = q * 3 - 1; // 2=Mar, 5=Jun, 8=Sep, 11=Dec
+  const followingMonthLastDay = new Date(Date.UTC(year, endMonthIndex + 2, 0));
+  const effectiveDate = new Date(Date.UTC(
+    followingMonthLastDay.getUTCFullYear(),
+    followingMonthLastDay.getUTCMonth() + 1,
+    1
+  ));
+  const registerByDate = new Date(effectiveDate.getTime() + 29 * 86400000);
+  const fmt = d => d.toISOString().slice(0, 10);
+  return {
+    ceaseSmallSupplierDate: fmt(followingMonthLastDay),
+    effectiveChargeDate: fmt(effectiveDate),
+    registerDeadlineDate: fmt(registerByDate)
+  };
+}
+
+function evaluateSmallSupplier(quarters, options = {}) {
+  const isRideshare = Boolean(options.isRideshare);
+  const normalized = (Array.isArray(quarters) ? quarters : []).slice(0, 4).map((item, idx) => {
+    const rev = Number(item?.revenue);
+    const safeRev = Number.isFinite(rev) && rev >= 0 ? Math.round(Math.min(rev, 999999999.99) * 100) / 100 : 0;
+    const year = Number(item?.year) || 2026;
+    const q = Number(item?.q) || (idx + 1);
+    return {
+      index: idx,
+      id: item?.id || `${year}-Q${q}`,
+      year,
+      q,
+      revenue: safeRev
+    };
+  });
+  while (normalized.length < 4) {
+    const idx = normalized.length;
+    normalized.push({ index: idx, id: `Q${idx + 1}`, year: 2026, q: idx + 1, revenue: 0 });
+  }
+
+  const total = Math.round(normalized.reduce((acc, q) => acc + q.revenue, 0) * 100) / 100;
+  const remaining = Math.max(0, Math.round((SMALL_SUPPLIER_THRESHOLD - total) * 100) / 100);
+  const overBy = Math.max(0, Math.round((total - SMALL_SUPPLIER_THRESHOLD) * 100) / 100);
+  const pctOfThreshold = Math.round((total / SMALL_SUPPLIER_THRESHOLD) * 1000) / 10;
+
+  if (isRideshare) {
+    return {
+      status: 'rideshare-required',
+      total,
+      remaining,
+      overBy,
+      pctOfThreshold,
+      threshold: SMALL_SUPPLIER_THRESHOLD,
+      triggerQuarter: null,
+      deadlines: null
+    };
+  }
+
+  const singleExceedQuarter = normalized.find(item => item.revenue > SMALL_SUPPLIER_THRESHOLD) || null;
+  if (singleExceedQuarter) {
+    return {
+      status: 'single-quarter-exceeded',
+      total,
+      remaining: 0,
+      overBy,
+      pctOfThreshold,
+      threshold: SMALL_SUPPLIER_THRESHOLD,
+      triggerQuarter: singleExceedQuarter,
+      deadlines: null
+    };
+  }
+
+  if (total > SMALL_SUPPLIER_THRESHOLD) {
+    let cumulative = 0;
+    let trigger = normalized[3];
+    for (const item of normalized) {
+      cumulative += item.revenue;
+      if (cumulative > SMALL_SUPPLIER_THRESHOLD) {
+        trigger = item;
+        break;
+      }
+    }
+    return {
+      status: 'four-quarter-exceeded',
+      total,
+      remaining: 0,
+      overBy,
+      pctOfThreshold,
+      threshold: SMALL_SUPPLIER_THRESHOLD,
+      triggerQuarter: trigger,
+      deadlines: quarterDateDeadlines(trigger.year, trigger.q)
+    };
+  }
+
+  if (total >= SMALL_SUPPLIER_THRESHOLD * NEAR_THRESHOLD_RATIO) {
+    return {
+      status: 'near-threshold',
+      total,
+      remaining,
+      overBy: 0,
+      pctOfThreshold,
+      threshold: SMALL_SUPPLIER_THRESHOLD,
+      triggerQuarter: null,
+      deadlines: null
+    };
+  }
+
+  return {
+    status: 'small-supplier',
+    total,
+    remaining,
+    overBy: 0,
+    pctOfThreshold,
+    threshold: SMALL_SUPPLIER_THRESHOLD,
+    triggerQuarter: null,
+    deadlines: null
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    PROVINCES,
+    PROVINCE_MAP,
+    SMALL_SUPPLIER_THRESHOLD,
+    getProvince,
+    formatRatePercent,
+    calculateTax,
+    calculateAllProvinces,
+    parseQuarterId,
+    quarterSequence,
+    currentCalendarQuarterId,
+    quarterDateDeadlines,
+    evaluateSmallSupplier
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const langStorageKey = 'ca-gst-hst.language';
+const stateStorageKey = 'ca-gst-hst.state.v1';
+const STATE_SCHEMA_VERSION = 1;
+
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastMsg = el('toastMsg');
+const toastUndo = el('toastUndo');
+
+let toastTimer = 0;
+let pendingUndo = null;
+let currentLang = 'en';
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  pendingUndo = null;
+  if (toastUndo) toastUndo.hidden = true;
+  if (!toast) return;
+  toast.classList.remove('show');
+  if (typeof toast.hidePopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+  }
+}
+
+function showToast(message, durationMs = 1800, undoFn = null) {
+  if (!toast || !toastMsg) return;
+  clearTimeout(toastTimer);
+  pendingUndo = typeof undoFn === 'function' ? undoFn : null;
+  toastMsg.textContent = String(message ?? '');
+  if (toastUndo) toastUndo.hidden = !pendingUndo;
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(hideToast, durationMs);
+}
+
+if (toastUndo) {
+  toastUndo.onclick = () => {
+    const fn = pendingUndo;
+    hideToast();
+    if (fn) fn();
+  };
+}
+
+function showErrorFallback() {
+  const banner = el('errorFallback');
+  if (banner) banner.hidden = false;
+}
+
+window.addEventListener('error', showErrorFallback);
+window.addEventListener('unhandledrejection', showErrorFallback);
+
+el('errorReset').onclick = () => {
+  try { localStorage.removeItem('archive:ca-gst-hst:v001:' + stateStorageKey); } catch {}
+  state = defaultState();
+  el('amount').value = state.amount;
+  const banner = el('errorFallback');
+  if (banner) banner.hidden = true;
+  translate();
+};
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:ca-gst-hst:v001:' + langStorageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function defaultState() {
+  return {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    tab: 'calc',
+    province: 'ON',
+    direction: 'fwd',
+    amount: '100',
+    latestQuarter: currentCalendarQuarterId(),
+    quarters: { [currentCalendarQuarterId()]: '' },
+    isRideshare: false
+  };
+}
+
+function loadState() {
+  const base = defaultState();
+  try {
+    const raw = localStorage.getItem('archive:ca-gst-hst:v001:' + stateStorageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.tab === 'tracker') base.tab = 'tracker';
+        if (typeof parsed.province === 'string' && PROVINCE_MAP[parsed.province]) base.province = parsed.province;
+        if (parsed.direction === 'rev') base.direction = 'rev';
+        if (typeof parsed.amount === 'string') base.amount = parsed.amount;
+        if (typeof parsed.latestQuarter === 'string' && /^\d{4}-Q[1-4]$/.test(parsed.latestQuarter)) {
+          base.latestQuarter = parsed.latestQuarter;
+        }
+        if (parsed.quarters && typeof parsed.quarters === 'object' && !Array.isArray(parsed.quarters)) {
+          base.quarters = {};
+          for (const [k, v] of Object.entries(parsed.quarters)) {
+            if (/^\d{4}-Q[1-4]$/.test(k) && (typeof v === 'string' || typeof v === 'number')) {
+              base.quarters[k] = String(v);
+            }
+          }
+        }
+        base.isRideshare = Boolean(parsed.isRideshare);
+      }
+    }
+  } catch {}
+
+  if (location.hash && location.hash.length > 1) {
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const prov = (hashParams.get('prov') || '').toUpperCase();
+    if (PROVINCE_MAP[prov]) base.province = prov;
+    const dir = hashParams.get('dir');
+    if (dir === 'fwd' || dir === 'rev') base.direction = dir;
+    const amt = hashParams.get('amt');
+    if (amt !== null && /^\d{0,9}(?:\.\d{0,2})?$/.test(amt)) base.amount = amt;
+    const tab = hashParams.get('tab');
+    if (tab === 'calc' || tab === 'tracker') base.tab = tab;
+  }
+  return base;
+}
+
+let state = loadState();
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:ca-gst-hst:v001:' + stateStorageKey, JSON.stringify(state));
+  } catch {}
+}
+
+function hasActiveWork() {
+  const amtChanged = state.amount !== '' && state.amount !== '100';
+  const trackerChanged = Object.values(state.quarters).some(v => Number(parseMoney(v)) > 0) || state.isRideshare;
+  return amtChanged || trackerChanged;
+}
+
+function parseMoney(raw) {
+  const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
+  if (!cleaned) return 0;
+  const parts = cleaned.split('.');
+  const normalized = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : parts[0];
+  const n = Number(normalized);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(n, 999999999.99);
+}
+
+function formatMoneyFromCents(cents) {
+  const val = cents / 100;
+  const locale = currentLang === 'fr' ? 'fr-CA' : 'en-CA';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: 'CAD',
+      currencyDisplay: 'narrowSymbol',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(val);
+  } catch {
+    return '$' + val.toFixed(2);
+  }
+}
+
+function formatMoney(amount) {
+  return formatMoneyFromCents(Math.round(amount * 100));
+}
+
+function tpl(str, vars) {
+  let out = String(str || '');
+  for (const [k, v] of Object.entries(vars || {})) {
+    out = out.replaceAll('{' + k + '}', String(v));
+  }
+  return out;
+}
+
+function formatQuarterDisplay(qItem, t) {
+  const monthsKey = 'q' + qItem.q + 'Months';
+  return `${qItem.year} Q${qItem.q} (${t[monthsKey] || ''})`;
+}
+
+function formatIsoDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const locale = currentLang === 'fr' ? 'fr-CA' : 'en-CA';
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC'
+    }).format(dt);
+  } catch {
+    return iso;
+  }
+}
+
+function populateSelectors() {
+  const t = messages[currentLang];
+  const prevProv = state.province;
+  const provSel = el('province');
+  provSel.replaceChildren();
+  for (const p of PROVINCES) {
+    const label = `${p[currentLang] || p.en} (${p.code}) — ${formatRatePercent(p.totalBps)} ${p.regime}`;
+    provSel.add(new Option(label, p.code));
+  }
+  provSel.value = prevProv;
+
+  const qSel = el('latestQuarter');
+  const currentQ = currentCalendarQuarterId();
+  const base = parseQuarterId(currentQ);
+  const quarterOptions = [];
+  for (let offset = 2; offset >= -12; offset--) {
+    const totalIdx = base.year * 4 + (base.q - 1) + offset;
+    const yr = Math.floor(totalIdx / 4);
+    const q = ((totalIdx % 4) + 4) % 4 + 1;
+    quarterOptions.push({ year: yr, q, id: `${yr}-Q${q}` });
+  }
+  qSel.replaceChildren();
+  for (const item of quarterOptions) {
+    qSel.add(new Option(formatQuarterDisplay(item, t), item.id));
+  }
+  if (!quarterOptions.some(o => o.id === state.latestQuarter)) {
+    state.latestQuarter = currentQ;
+  }
+  qSel.value = state.latestQuarter;
+}
+
+function makeBreakdownRow(label, valueText, subText = '') {
+  const row = document.createElement('div');
+  row.className = 'bk-row';
+  const dt = document.createElement('dt');
+  dt.textContent = label;
+  const dd = document.createElement('dd');
+  dd.dir = 'ltr';
+  dd.textContent = valueText;
+  row.append(dt, dd);
+  if (!subText) return [row];
+  const sub = document.createElement('div');
+  sub.className = 'bk-sub';
+  sub.textContent = subText;
+  return [row, sub];
+}
+
+function renderCalculator() {
+  const t = messages[currentLang];
+  const amount = parseMoney(state.amount);
+  const res = calculateTax(state.province, amount, state.direction);
+  const p = res.province;
+
+  el('dirFwd').setAttribute('aria-pressed', String(state.direction === 'fwd'));
+  el('dirRev').setAttribute('aria-pressed', String(state.direction === 'rev'));
+  for (const chip of document.querySelectorAll('.prov-chip')) {
+    chip.classList.toggle('active', chip.dataset.prov === state.province);
+  }
+
+  el('primaryResultLabel').textContent = state.direction === 'fwd' ? t.primaryResultFwd : t.primaryResultRev;
+  el('primaryResultValue').textContent = formatMoneyFromCents(
+    state.direction === 'fwd' ? res.totalCents : res.subtotalCents
+  );
+
+  el('valSubtotal').textContent = formatMoneyFromCents(res.subtotalCents);
+  const taxRows = el('taxRows');
+  taxRows.replaceChildren();
+
+  if (p.regime === 'HST') {
+    const split = tpl(t.hstSplit, {
+      fedRate: formatRatePercent(p.hstFedBps),
+      fedAmt: formatMoneyFromCents(res.hstFedCents),
+      provRate: formatRatePercent(p.hstProvBps),
+      provAmt: formatMoneyFromCents(res.hstProvCents)
+    });
+    taxRows.append(...makeBreakdownRow(
+      tpl(t.hstLabel, { rate: formatRatePercent(p.hstBps) }),
+      formatMoneyFromCents(res.hstCents),
+      split
+    ));
+  } else if (p.provBps > 0) {
+    taxRows.append(...makeBreakdownRow(
+      tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) }),
+      formatMoneyFromCents(res.gstCents)
+    ));
+    taxRows.append(...makeBreakdownRow(
+      tpl(t.provTaxLabel, { label: p.provLabel, rate: formatRatePercent(p.provBps) }),
+      formatMoneyFromCents(res.provTaxCents)
+    ));
+  } else {
+    taxRows.append(...makeBreakdownRow(
+      tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) }),
+      formatMoneyFromCents(res.gstCents)
+    ));
+  }
+
+  el('labelTotalTax').textContent = tpl(t.totalTaxLabel, { rate: formatRatePercent(p.totalBps) });
+  el('valTotalTax').textContent = formatMoneyFromCents(res.totalTaxCents);
+  el('valGrandTotal').textContent = formatMoneyFromCents(res.totalCents);
+
+  const note = el('provinceNote');
+  if (p.code === 'NS') {
+    note.textContent = t.nsNote;
+    note.hidden = false;
+  } else if (p.code === 'QC') {
+    note.textContent = t.qcNote;
+    note.hidden = false;
+  } else {
+    note.hidden = true;
+  }
+
+  el('colResultHeader').textContent = state.direction === 'fwd' ? t.colResult : t.colResultRev;
+  renderCompareTable(amount);
+}
+
+function renderCompareTable(amount) {
+  const rows = calculateAllProvinces(amount, state.direction);
+  const tbody = el('compareBody');
+  tbody.replaceChildren();
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    if (r.province.code === state.province) tr.className = 'selected-row';
+    const c1 = document.createElement('td');
+    c1.textContent = `${r.province[currentLang] || r.province.en} (${r.province.code})`;
+    const c2 = document.createElement('td');
+    c2.textContent = r.province.regime;
+    const c3 = document.createElement('td');
+    c3.className = 'num';
+    c3.textContent = formatRatePercent(r.province.totalBps);
+    const c4 = document.createElement('td');
+    c4.className = 'num';
+    c4.textContent = formatMoneyFromCents(r.totalTaxCents);
+    const c5 = document.createElement('td');
+    c5.className = 'num';
+    c5.textContent = formatMoneyFromCents(state.direction === 'fwd' ? r.totalCents : r.subtotalCents);
+    tr.append(c1, c2, c3, c4, c5);
+    tbody.append(tr);
+  }
+}
+
+function renderTracker() {
+  const t = messages[currentLang];
+  const seq = quarterSequence(state.latestQuarter);
+  const inputs = [el('q0'), el('q1'), el('q2'), el('q3')];
+  const labels = [el('labelQ0'), el('labelQ1'), el('labelQ2'), el('labelQ3')];
+
+  const quarterModels = seq.map((qItem, idx) => {
+    labels[idx].textContent = formatQuarterDisplay(qItem, t);
+    const rawVal = state.quarters[qItem.id] ?? '';
+    if (inputs[idx].value !== rawVal) inputs[idx].value = rawVal;
+    return { ...qItem, revenue: parseMoney(rawVal) };
+  });
+
+  el('isRideshare').checked = state.isRideshare;
+  const evalRes = evaluateSmallSupplier(quarterModels, { isRideshare: state.isRideshare });
+
+  el('trackerSummary').textContent = tpl(t.thresholdSummary, {
+    total: formatMoney(evalRes.total)
+  });
+  el('trackerPct').textContent = evalRes.pctOfThreshold.toFixed(1) + '%';
+
+  const fill = el('trackerFill');
+  fill.style.width = Math.min(100, evalRes.pctOfThreshold) + '%';
+  fill.classList.remove('warn', 'danger');
+
+  const verdict = el('trackerVerdict');
+  verdict.classList.remove('warn', 'danger');
+
+  const deltaEl = el('trackerDelta');
+  if (evalRes.overBy > 0) {
+    deltaEl.textContent = tpl(t.exceededText, { amount: formatMoney(evalRes.overBy) });
+  } else {
+    deltaEl.textContent = tpl(t.remainingText, { amount: formatMoney(evalRes.remaining) });
+  }
+
+  const titleEl = el('verdictTitle');
+  const detailEl = el('verdictDetail');
+
+  if (evalRes.status === 'rideshare-required') {
+    fill.classList.add('danger');
+    verdict.classList.add('danger');
+    titleEl.textContent = t.statusRideshare;
+    detailEl.textContent = t.statusRideshareDetail;
+  } else if (evalRes.status === 'single-quarter-exceeded') {
+    fill.classList.add('danger');
+    verdict.classList.add('danger');
+    const qLabel = formatQuarterDisplay(evalRes.triggerQuarter, t);
+    titleEl.textContent = tpl(t.statusSingleQ, { quarter: qLabel });
+    detailEl.textContent = tpl(t.statusSingleQDetail, { quarter: qLabel });
+  } else if (evalRes.status === 'four-quarter-exceeded') {
+    fill.classList.add('danger');
+    verdict.classList.add('danger');
+    titleEl.textContent = t.statusFourQ;
+    detailEl.textContent = tpl(t.statusFourQDetail, {
+      quarter: formatQuarterDisplay(evalRes.triggerQuarter, t),
+      ceaseDate: formatIsoDate(evalRes.deadlines.ceaseSmallSupplierDate),
+      effectiveDate: formatIsoDate(evalRes.deadlines.effectiveChargeDate),
+      deadlineDate: formatIsoDate(evalRes.deadlines.registerDeadlineDate)
+    });
+  } else if (evalRes.status === 'near-threshold') {
+    fill.classList.add('warn');
+    verdict.classList.add('warn');
+    titleEl.textContent = tpl(t.statusNear, { pct: evalRes.pctOfThreshold.toFixed(0) });
+    detailEl.textContent = tpl(t.statusNearDetail, { remaining: formatMoney(evalRes.remaining) });
+  } else {
+    titleEl.textContent = t.statusSmall;
+    detailEl.textContent = t.statusSmallDetail;
+  }
+}
+
+function renderTabs() {
+  const isCalc = state.tab !== 'tracker';
+  el('tabCalc').setAttribute('aria-selected', String(isCalc));
+  el('tabTracker').setAttribute('aria-selected', String(!isCalc));
+  el('panelCalc').hidden = !isCalc;
+  el('panelTracker').hidden = isCalc;
+}
+
+function translate() {
+  currentLang = choice || detectLanguage(navigator.languages, navigator.language);
+  const t = messages[currentLang];
+  document.documentElement.lang = currentLang;
+  document.documentElement.dir = 'ltr';
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+
+  for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+  for (const node of document.querySelectorAll('[data-text]')) {
+    if (Object.hasOwn(t, node.dataset.text)) {
+      node.textContent = t[node.dataset.text];
+    }
+  }
+  el('amount').setAttribute('placeholder', t.amountPlaceholder);
+
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'ca-gst-hst', v: ver, lang: currentLang });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+
+  populateSelectors();
+  renderTabs();
+  renderCalculator();
+  renderTracker();
+}
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:ca-gst-hst:v001:' + langStorageKey, choice);
+    else localStorage.removeItem('archive:ca-gst-hst:v001:' + langStorageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => {
+  if (!choice) translate();
+});
+
+el('help').onclick = () => dialog.showModal();
+
+el('tabCalc').onclick = () => {
+  state.tab = 'calc';
+  saveState();
+  renderTabs();
+};
+
+el('tabTracker').onclick = () => {
+  state.tab = 'tracker';
+  saveState();
+  renderTabs();
+  renderTracker();
+};
+
+el('province').onchange = () => {
+  state.province = el('province').value;
+  saveState();
+  renderCalculator();
+};
+
+for (const chip of document.querySelectorAll('.prov-chip')) {
+  chip.onclick = () => {
+    state.province = chip.dataset.prov;
+    el('province').value = state.province;
+    saveState();
+    renderCalculator();
+  };
+}
+
+el('dirFwd').onclick = () => {
+  state.direction = 'fwd';
+  saveState();
+  renderCalculator();
+};
+
+el('dirRev').onclick = () => {
+  state.direction = 'rev';
+  saveState();
+  renderCalculator();
+};
+
+el('amount').value = state.amount;
+el('amount').addEventListener('input', () => {
+  state.amount = el('amount').value;
+  saveState();
+  renderCalculator();
+});
+
+el('clearAmount').onclick = () => {
+  const previous = state.amount;
+  if (!previous) return;
+  state.amount = '';
+  el('amount').value = '';
+  saveState();
+  renderCalculator();
+  showToast(messages[currentLang].clearedToast, 3600, () => {
+    state.amount = previous;
+    el('amount').value = previous;
+    saveState();
+    renderCalculator();
+  });
+};
+
+for (const chip of document.querySelectorAll('.amt-chip')) {
+  chip.onclick = () => {
+    state.amount = chip.dataset.amt;
+    el('amount').value = state.amount;
+    saveState();
+    renderCalculator();
+  };
+}
+
+el('compareDetails').addEventListener('toggle', () => {
+  if (el('compareDetails').open) {
+    renderCompareTable(parseMoney(state.amount));
+  }
+});
+
+function buildCopySummaryText() {
+  const t = messages[currentLang];
+  const amount = parseMoney(state.amount);
+  const res = calculateTax(state.province, amount, state.direction);
+  const p = res.province;
+  const provName = p[currentLang] || p.en;
+  const lines = [
+    `${provName} (${p.code}) · ${formatRatePercent(p.totalBps)} ${p.regime}`,
+    `${t.subtotalLabel}: ${formatMoneyFromCents(res.subtotalCents)}`
+  ];
+  if (p.regime === 'HST') {
+    lines.push(`${tpl(t.hstLabel, { rate: formatRatePercent(p.hstBps) })}: ${formatMoneyFromCents(res.hstCents)}`);
+  } else if (p.provBps > 0) {
+    lines.push(`${tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) })}: ${formatMoneyFromCents(res.gstCents)}`);
+    lines.push(`${tpl(t.provTaxLabel, { label: p.provLabel, rate: formatRatePercent(p.provBps) })}: ${formatMoneyFromCents(res.provTaxCents)}`);
+  } else {
+    lines.push(`${tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) })}: ${formatMoneyFromCents(res.gstCents)}`);
+  }
+  lines.push(`${t.grandTotalLabel}: ${formatMoneyFromCents(res.totalCents)} CAD`);
+  return lines.join('\n');
+}
+
+async function copyTextWithFeedback(text, toastMessage) {
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {}
+  }
+  if (!copied) {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try { copied = document.execCommand('copy'); } catch {}
+    area.remove();
+  }
+  if (copied) showToast(toastMessage);
+}
+
+el('copySummary').onclick = () => {
+  copyTextWithFeedback(buildCopySummaryText(), messages[currentLang].copiedToast);
+};
+
+async function shareCalculatorLink() {
+  const params = new URLSearchParams({
+    prov: state.province,
+    dir: state.direction,
+    amt: state.amount || '0'
+  });
+  const base = location.protocol === 'file:'
+    ? 'https://peterkuo.github.io/ca-gst-hst/'
+    : location.origin + location.pathname;
+  const shareUrl = base + '#' + params.toString();
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: messages[currentLang].appName,
+        url: shareUrl
+      });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  await copyTextWithFeedback(shareUrl, messages[currentLang].linkCopiedToast);
+}
+
+el('shareLink').onclick = shareCalculatorLink;
+el('dialogShare').onclick = shareCalculatorLink;
+
+el('latestQuarter').onchange = () => {
+  state.latestQuarter = el('latestQuarter').value;
+  saveState();
+  renderTracker();
+};
+
+[el('q0'), el('q1'), el('q2'), el('q3')].forEach((inputEl, idx) => {
+  inputEl.addEventListener('input', () => {
+    const seq = quarterSequence(state.latestQuarter);
+    const qId = seq[idx].id;
+    state.quarters[qId] = inputEl.value;
+    saveState();
+    renderTracker();
+  });
+});
+
+el('isRideshare').onchange = () => {
+  state.isRideshare = el('isRideshare').checked;
+  saveState();
+  renderTracker();
+};
+
+el('loadSample').onclick = () => {
+  const seq = quarterSequence(state.latestQuarter);
+  const samples = ['6800', '7400', '8900', '8200'];
+  seq.forEach((qItem, idx) => {
+    state.quarters[qItem.id] = samples[idx];
+  });
+  state.isRideshare = false;
+  saveState();
+  renderTracker();
+  showToast(messages[currentLang].sampleLoadedToast);
+};
+
+el('resetTracker').onclick = () => {
+  const seq = quarterSequence(state.latestQuarter);
+  const prevQuarters = { ...state.quarters };
+  const prevRideshare = state.isRideshare;
+  for (const qItem of seq) {
+    delete state.quarters[qItem.id];
+  }
+  state.isRideshare = false;
+  saveState();
+  renderTracker();
+  showToast(messages[currentLang].resetToast, 4000, () => {
+    state.quarters = prevQuarters;
+    state.isRideshare = prevRideshare;
+    saveState();
+    renderTracker();
+  });
+};
+
+document.addEventListener('keydown', event => {
+  if (event.key === '?' && !dialog.open &&
+      !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+    event.preventDefault();
+    dialog.showModal();
+  }
+});
+
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'ca-gst-hst-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
