@@ -45,3 +45,7 @@
 ## Wave 3 回補（v002）
 - 2026-12-27：補齊 `style.css` 中 `#toast:not(:popover-open):not(.show)` 的 `display: none;`（R098/R154），升版至 `v002`、重建 `offline.html` 並封存 `history/v001.html`。
 - 驗收：`tools/verify.mjs` 21/21 PASS、`stability-lint` 0 error、`stability-smoke` 8/8 PASS。
+
+## v003 回歸檢查
+
+寬字型或德文介面下允許窄螢幕換行，檢查 360px 和 390px 不超出視窗。網頁與離線版都須可操作。

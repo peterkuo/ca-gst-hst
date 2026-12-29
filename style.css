@@ -702,3 +702,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Allow narrow screens and wider locale fonts to reflow. */
+main { grid-template-columns: minmax(0, 1fr); }
+main > *, .compare-card, .table-wrap { min-width: 0; }
+.top-bar, .chip-row { flex-wrap: wrap; }
+#language { max-width: 100%; }
+main section, .field, .field select, .field input, .seg, .seg button { min-width: 0; max-width: 100%; }
+.field { grid-template-columns: minmax(0, 1fr); }
+.seg button { overflow-wrap: anywhere; }
