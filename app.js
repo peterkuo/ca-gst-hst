@@ -2,18 +2,152 @@
 
 const el = id => document.getElementById(id);
 const langStorageKey = 'ca-gst-hst.language';
-const stateStorageKey = 'ca-gst-hst.state.v1';
-const STATE_SCHEMA_VERSION = 1;
+const legacyStateKey = 'ca-gst-hst.state.v1';
+const STATE_SCHEMA_VERSION = 2;
 
 const language = el('language');
 const dialog = document.querySelector('dialog');
 const toast = el('toast');
 const toastMsg = el('toastMsg');
 const toastUndo = el('toastUndo');
+const storageBanner = el('storageBanner');
+const storageBannerMsg = el('storageBannerMsg');
+const recoverStorageBtn = el('recoverStorageBtn');
+const copyFallbackBox = el('copyFallbackBox');
+const copyFallbackArea = el('copyFallbackArea');
+const closeCopyFallbackBtn = el('closeCopyFallbackBtn');
+const resultCard = el('resultCard');
+const amountError = el('amountError');
+const trackerError = el('trackerError');
 
 let toastTimer = 0;
 let pendingUndo = null;
 let currentLang = 'en';
+let lastTaxEval = null;
+let lastTrackerEval = null;
+let storageBannerMode = null;
+let inspectedOrphanLockRaw = null;
+let persistSeq = 0;
+
+function defaultState() {
+  const qNow = currentCalendarQuarterId();
+  return {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    tab: 'calc',
+    province: 'ON',
+    direction: 'fwd',
+    amount: '100',
+    latestQuarter: qNow,
+    quarters: { [qNow]: '' },
+    isRideshare: false
+  };
+}
+
+function isValidQuarterMap(qMap) {
+  if (!qMap || typeof qMap !== 'object' || Array.isArray(qMap)) return false;
+  for (const [k, v] of Object.entries(qMap)) {
+    if (!/^\d{4}-Q[1-4]$/.test(k)) return false;
+    if (typeof v !== 'string') return false;
+    if (v !== '' && !parseAmountMinorStrict(v, { allowEmptyAsZero: true }).ok) return false;
+  }
+  return true;
+}
+
+function isValidV2State(s) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return false;
+  if (s.schemaVersion !== STATE_SCHEMA_VERSION) return false;
+  if (s.tab !== 'calc' && s.tab !== 'tracker') return false;
+  if (typeof s.province !== 'string' || !PROVINCE_MAP[s.province]) return false;
+  if (s.direction !== 'fwd' && s.direction !== 'rev') return false;
+  if (typeof s.amount !== 'string') return false;
+  if (s.amount !== '' && !parseAmountMinorStrict(s.amount).ok) return false;
+  if (typeof s.latestQuarter !== 'string' || !/^\d{4}-Q[1-4]$/.test(s.latestQuarter)) return false;
+  if (!isValidQuarterMap(s.quarters)) return false;
+  if (typeof s.isRideshare !== 'boolean') return false;
+  return true;
+}
+
+function normalizeLegacyOrV2(rawObj) {
+  const base = defaultState();
+  if (!rawObj || typeof rawObj !== 'object' || Array.isArray(rawObj)) return null;
+  if (rawObj.tab === 'tracker') base.tab = 'tracker';
+  if (typeof rawObj.province === 'string' && PROVINCE_MAP[rawObj.province.toUpperCase()]) {
+    base.province = rawObj.province.toUpperCase();
+  }
+  if (rawObj.direction === 'rev') base.direction = 'rev';
+  if (typeof rawObj.amount === 'string') {
+    if (rawObj.amount === '' || parseAmountMinorStrict(rawObj.amount).ok) {
+      base.amount = rawObj.amount;
+    } else {
+      return null;
+    }
+  }
+  if (typeof rawObj.latestQuarter === 'string' && /^\d{4}-Q[1-4]$/.test(rawObj.latestQuarter)) {
+    base.latestQuarter = rawObj.latestQuarter;
+  }
+  if (rawObj.quarters && typeof rawObj.quarters === 'object' && !Array.isArray(rawObj.quarters)) {
+    const cleaned = {};
+    for (const [k, v] of Object.entries(rawObj.quarters)) {
+      if (!/^\d{4}-Q[1-4]$/.test(k)) continue;
+      const str = typeof v === 'number' && Number.isFinite(v) ? String(v) : (typeof v === 'string' ? v : null);
+      if (str === null) return null;
+      if (str !== '' && !parseAmountMinorStrict(str, { allowEmptyAsZero: true }).ok) return null;
+      cleaned[k] = str;
+    }
+    base.quarters = cleaned;
+  }
+  base.isRideshare = Boolean(rawObj.isRideshare);
+  return base;
+}
+
+const storageCtrl = CalculatorKit.createRevisionSafeStorage({
+  appId: 'ca-gst-hst',
+  legacyKey: legacyStateKey,
+  v2Key: 'ca-gst-hst.state.v2',
+  targetSchemaVersion: STATE_SCHEMA_VERSION,
+  defaultState: defaultState(),
+  validateV2: isValidV2State,
+  transformV1ToV2: normalizeLegacyOrV2,
+  projectV2ToV1(v2) {
+    if (!isValidV2State(v2)) return { lossless: false, v1State: null };
+    return {
+      lossless: true,
+      v1State: {
+        schemaVersion: 1,
+        tab: v2.tab,
+        province: v2.province,
+        direction: v2.direction,
+        amount: v2.amount,
+        latestQuarter: v2.latestQuarter,
+        quarters: { ...v2.quarters },
+        isRideshare: Boolean(v2.isRideshare)
+      }
+    };
+  }
+});
+
+function applyHashOverrides(baseState) {
+  const next = { ...baseState, quarters: { ...baseState.quarters } };
+  if (location.hash && location.hash.length > 1) {
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const prov = (hashParams.get('prov') || '').toUpperCase();
+    if (PROVINCE_MAP[prov]) next.province = prov;
+    const dir = hashParams.get('dir');
+    if (dir === 'fwd' || dir === 'rev') next.direction = dir;
+    const amt = hashParams.get('amt');
+    if (amt !== null && parseAmountMinorStrict(amt).ok) next.amount = amt;
+    const tab = hashParams.get('tab');
+    if (tab === 'calc' || tab === 'tracker') next.tab = tab;
+  }
+  return next;
+}
+
+const initialLoad = storageCtrl.load();
+storageBannerMode = initialLoad.needsRecovery ? initialLoad.status : null;
+let state = applyHashOverrides(initialLoad.state);
+// Keep raw drafts separate from persisted valid state so toggling province/dir/tab never resurrects stale results.
+let rawAmount = state.amount;
+let rawQuarters = { ...state.quarters };
 
 function hideToast() {
   clearTimeout(toastTimer);
@@ -56,10 +190,127 @@ function showErrorFallback() {
 window.addEventListener('error', showErrorFallback);
 window.addEventListener('unhandledrejection', showErrorFallback);
 
-el('errorReset').onclick = () => {
-  try { localStorage.removeItem(stateStorageKey); } catch {}
-  state = defaultState();
-  el('amount').value = state.amount;
+function syncStorageBannerUi() {
+  if (!storageBanner) return;
+  const t = messages[currentLang];
+  if (!storageBannerMode) {
+    storageBanner.hidden = true;
+    return;
+  }
+  storageBanner.hidden = false;
+  if (storageBannerMode === 'orphan-lock-confirm') {
+    if (storageBannerMsg) storageBannerMsg.textContent = t.orphanLockConfirmMsg;
+    if (recoverStorageBtn) {
+      recoverStorageBtn.hidden = false;
+      recoverStorageBtn.textContent = t.orphanLockConfirmBtn;
+    }
+    return;
+  }
+  const isConflict =
+    storageBannerMode === 'external-tab-conflict' ||
+    storageBannerMode === 'external-tab-cleared' ||
+    storageBannerMode === 'concurrent-write-locked';
+  if (isConflict) {
+    if (storageBannerMsg) storageBannerMsg.textContent = t.storageConflictMsg;
+    if (recoverStorageBtn) {
+      recoverStorageBtn.hidden = false;
+      recoverStorageBtn.textContent = t.storageReloadBtn;
+    }
+  } else if (storageBannerMode === 'unsupported-future-schema-preserved') {
+    if (storageBannerMsg) storageBannerMsg.textContent = t.storageRecoveryMsg;
+    if (recoverStorageBtn) recoverStorageBtn.hidden = true;
+  } else {
+    if (storageBannerMsg) storageBannerMsg.textContent = t.storageRecoveryMsg;
+    if (recoverStorageBtn) {
+      recoverStorageBtn.hidden = false;
+      recoverStorageBtn.textContent = t.storageRecoverBtn;
+    }
+  }
+}
+
+function syncLoadedState(loadedState) {
+  state = { ...loadedState, quarters: { ...loadedState.quarters } };
+  rawAmount = state.amount;
+  rawQuarters = { ...state.quarters };
+  el('amount').value = rawAmount;
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+}
+
+if (recoverStorageBtn) {
+  recoverStorageBtn.onclick = async () => {
+    if (storageBannerMode === 'concurrent-write-locked') {
+      if (storageCtrl.hasWebLocks()) {
+        const unlocked = await storageCtrl.unlockOrphanLockAsync();
+        storageBannerMode = unlocked.needsRecovery ? unlocked.status : null;
+        syncLoadedState(unlocked.state);
+      } else {
+        const reloaded = storageCtrl.reloadFromExternal();
+        syncLoadedState(reloaded.state);
+        const remainingLock = storageCtrl.inspectLockRaw();
+        if (remainingLock !== null) {
+          inspectedOrphanLockRaw = remainingLock;
+          storageBannerMode = 'orphan-lock-confirm';
+        } else {
+          inspectedOrphanLockRaw = null;
+          storageBannerMode = reloaded.needsRecovery ? reloaded.status : null;
+        }
+      }
+      syncStorageBannerUi();
+      translate();
+      return;
+    }
+    if (storageBannerMode === 'orphan-lock-confirm') {
+      const unlocked = await storageCtrl.unlockOrphanLockAsync({
+        inspectedLockRaw: inspectedOrphanLockRaw,
+        confirmedOtherTabsClosed: true
+      });
+      inspectedOrphanLockRaw = null;
+      if (!unlocked.unlocked) {
+        storageBannerMode = 'concurrent-write-locked';
+        syncStorageBannerUi();
+        return;
+      }
+      storageBannerMode = unlocked.needsRecovery ? unlocked.status : null;
+      syncLoadedState(unlocked.state);
+      syncStorageBannerUi();
+      translate();
+      return;
+    }
+    if (storageBannerMode === 'external-tab-conflict' || storageBannerMode === 'external-tab-cleared') {
+      const reloaded = storageCtrl.reloadFromExternal();
+      storageBannerMode = reloaded.needsRecovery ? reloaded.status : null;
+      syncLoadedState(reloaded.state);
+      syncStorageBannerUi();
+      translate();
+      return;
+    }
+    const rec = await storageCtrl.recoverToDefaultsAsync({ allowOverwriteFutureSchema: false });
+    if (rec.reason === 'external-tab-recovered' && rec.externalState) {
+      storageBannerMode = null;
+      syncLoadedState(rec.externalState);
+      syncStorageBannerUi();
+      translate();
+      return;
+    }
+    if (!rec.recovered) {
+      storageBannerMode = rec.reason;
+      syncStorageBannerUi();
+      return;
+    }
+    storageBannerMode = null;
+    syncLoadedState(rec.state);
+    syncStorageBannerUi();
+    if (rec.mirrorSaved === false) {
+      showToast(messages[currentLang].mirrorSyncWarn, 3200);
+    }
+    translate();
+  };
+}
+
+el('errorReset').onclick = async () => {
+  await storageCtrl.recoverToDefaultsAsync({ allowOverwriteFutureSchema: false });
+  try { localStorage.removeItem(legacyStateKey); } catch {}
+  syncLoadedState(defaultState());
   const banner = el('errorFallback');
   if (banner) banner.hidden = true;
   translate();
@@ -71,82 +322,41 @@ el('version').textContent = RELEASE;
 language.add(new Option('', 'auto'));
 for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
 
-function defaultState() {
-  return {
+function persistState() {
+  const seq = ++persistSeq;
+  return storageCtrl.saveAsync({
+    ...state,
     schemaVersion: STATE_SCHEMA_VERSION,
-    tab: 'calc',
-    province: 'ON',
-    direction: 'fwd',
-    amount: '100',
-    latestQuarter: currentCalendarQuarterId(),
-    quarters: { [currentCalendarQuarterId()]: '' },
-    isRideshare: false
-  };
-}
-
-function loadState() {
-  const base = defaultState();
-  try {
-    const raw = localStorage.getItem(stateStorageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        if (parsed.tab === 'tracker') base.tab = 'tracker';
-        if (typeof parsed.province === 'string' && PROVINCE_MAP[parsed.province]) base.province = parsed.province;
-        if (parsed.direction === 'rev') base.direction = 'rev';
-        if (typeof parsed.amount === 'string') base.amount = parsed.amount;
-        if (typeof parsed.latestQuarter === 'string' && /^\d{4}-Q[1-4]$/.test(parsed.latestQuarter)) {
-          base.latestQuarter = parsed.latestQuarter;
-        }
-        if (parsed.quarters && typeof parsed.quarters === 'object' && !Array.isArray(parsed.quarters)) {
-          base.quarters = {};
-          for (const [k, v] of Object.entries(parsed.quarters)) {
-            if (/^\d{4}-Q[1-4]$/.test(k) && (typeof v === 'string' || typeof v === 'number')) {
-              base.quarters[k] = String(v);
-            }
-          }
-        }
-        base.isRideshare = Boolean(parsed.isRideshare);
+    quarters: { ...state.quarters }
+  }).then(res => {
+    if (seq !== persistSeq) return res;
+    if (!res.saved && res.conflict) {
+      storageBannerMode = res.reason;
+      syncStorageBannerUi();
+    } else if (res.saved) {
+      if (
+        storageBannerMode === 'external-tab-conflict' ||
+        storageBannerMode === 'external-tab-cleared' ||
+        storageBannerMode === 'concurrent-write-locked'
+      ) {
+        storageBannerMode = null;
+        syncStorageBannerUi();
+      }
+      if (res.mirrorSaved === false) {
+        showToast(messages[currentLang].mirrorSyncWarn, 3200);
       }
     }
-  } catch {}
-
-  if (location.hash && location.hash.length > 1) {
-    const hashParams = new URLSearchParams(location.hash.slice(1));
-    const prov = (hashParams.get('prov') || '').toUpperCase();
-    if (PROVINCE_MAP[prov]) base.province = prov;
-    const dir = hashParams.get('dir');
-    if (dir === 'fwd' || dir === 'rev') base.direction = dir;
-    const amt = hashParams.get('amt');
-    if (amt !== null && /^\d{0,9}(?:\.\d{0,2})?$/.test(amt)) base.amount = amt;
-    const tab = hashParams.get('tab');
-    if (tab === 'calc' || tab === 'tracker') base.tab = tab;
-  }
-  return base;
-}
-
-let state = loadState();
-
-function saveState() {
-  try {
-    localStorage.setItem(stateStorageKey, JSON.stringify(state));
-  } catch {}
+    return res;
+  });
 }
 
 function hasActiveWork() {
-  const amtChanged = state.amount !== '' && state.amount !== '100';
-  const trackerChanged = Object.values(state.quarters).some(v => Number(parseMoney(v)) > 0) || state.isRideshare;
+  const amtChanged = rawAmount !== '' && rawAmount !== '100';
+  const trackerChanged = Object.values(rawQuarters).some(v => {
+    const p = parseAmountMinorStrict(v, { allowEmptyAsZero: true });
+    return p.ok && p.value > 0;
+  }) || state.isRideshare;
   return amtChanged || trackerChanged;
-}
-
-function parseMoney(raw) {
-  const cleaned = String(raw || '').replace(/[^0-9.]/g, '');
-  if (!cleaned) return 0;
-  const parts = cleaned.split('.');
-  const normalized = parts.length > 1 ? parts[0] + '.' + parts.slice(1).join('') : parts[0];
-  const n = Number(normalized);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(n, 999999999.99);
 }
 
 function formatMoneyFromCents(cents) {
@@ -198,6 +408,23 @@ function formatIsoDate(iso) {
   }
 }
 
+function updateLawNotice() {
+  const banner = el('lawWarning');
+  const due = needsLawReview();
+  if (banner) {
+    banner.hidden = !due;
+    banner.textContent = messages[currentLang].lawReviewDue;
+  }
+  const sourceLabel = `${LAW_META.taxYear} · CRA / Revenu Québec (≤ ${LAW_META.reviewDue})`;
+  for (const node of document.querySelectorAll('.law-source')) {
+    node.textContent = sourceLabel;
+    node.title = LAW_META.officialUrl;
+  }
+}
+
+document.addEventListener('visibilitychange', updateLawNotice);
+window.addEventListener('pageshow', updateLawNotice);
+
 function populateSelectors() {
   const t = messages[currentLang];
   const prevProv = state.province;
@@ -245,18 +472,56 @@ function makeBreakdownRow(label, valueText, subText = '') {
   return [row, sub];
 }
 
+function setCalcRetractedUi(retracted, errorText = '') {
+  const amtInput = el('amount');
+  if (amtInput) amtInput.setAttribute('aria-invalid', String(retracted));
+  if (amountError) {
+    amountError.hidden = !retracted;
+    if (retracted && errorText) amountError.textContent = errorText;
+  }
+  if (resultCard) {
+    resultCard.hidden = retracted;
+    resultCard.classList.toggle('pending-input', retracted);
+  }
+  const compareCard = el('compareDetails');
+  if (compareCard) {
+    compareCard.hidden = retracted;
+    compareCard.classList.toggle('pending-input', retracted);
+  }
+  for (const id of ['copySummary', 'exportCsvBtn', 'shareLink']) {
+    const btn = el(id);
+    if (btn) btn.disabled = retracted;
+  }
+  if (retracted) {
+    CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  }
+}
+
 function renderCalculator() {
   const t = messages[currentLang];
-  const amount = parseMoney(state.amount);
-  const res = calculateTax(state.province, amount, state.direction);
-  const p = res.province;
-
   el('dirFwd').setAttribute('aria-pressed', String(state.direction === 'fwd'));
   el('dirRev').setAttribute('aria-pressed', String(state.direction === 'rev'));
   for (const chip of document.querySelectorAll('.prov-chip')) {
     chip.classList.toggle('active', chip.dataset.prov === state.province);
   }
+  el('colResultHeader').textContent = state.direction === 'fwd' ? t.colResult : t.colResultRev;
 
+  const dateCtx = CalculatorKit.resolveUiEvaluationDate(CalculatorDescriptor, undefined, new Date());
+  const res = calculateTaxStrict(state.province, rawAmount, state.direction, {
+    evaluationDate: dateCtx.evaluationDate
+  });
+
+  if (!res.actionsAllowed || !res.snapshot) {
+    lastTaxEval = null;
+    const msg = res.status === 'notApplicable' ? t.dateNotApplicableHint : t.amountInvalidHint;
+    setCalcRetractedUi(true, msg);
+    return;
+  }
+
+  lastTaxEval = res;
+  setCalcRetractedUi(false);
+
+  const p = res.province;
   el('primaryResultLabel').textContent = state.direction === 'fwd' ? t.primaryResultFwd : t.primaryResultRev;
   el('primaryResultValue').textContent = formatMoneyFromCents(
     state.direction === 'fwd' ? res.totalCents : res.subtotalCents
@@ -309,15 +574,25 @@ function renderCalculator() {
     note.hidden = true;
   }
 
-  el('colResultHeader').textContent = state.direction === 'fwd' ? t.colResult : t.colResultRev;
-  renderCompareTable(amount);
+  el('traceRuleVal').textContent = `${res.snapshot.ruleSetId} · ${res.snapshot.evaluationDate}`;
+  const rateText = formatRatePercent(p.totalBps);
+  el('traceFormulaVal').textContent = state.direction === 'fwd'
+    ? (p.regime === 'HST'
+      ? `HST = round(sub × ${rateText}); prov = HST − fed`
+      : p.provBps > 0
+        ? `GST = round(sub × ${formatRatePercent(p.gstBps)}); ${p.provLabel} = round(sub × ${formatRatePercent(p.provBps)})`
+        : `GST = round(sub × ${rateText})`)
+    : `sub = round(total × 100 / ${100 + p.totalBps / 1000}); tax = total − sub`;
+
+  renderCompareTable(rawAmount, dateCtx.evaluationDate);
 }
 
-function renderCompareTable(amount) {
-  const rows = calculateAllProvinces(amount, state.direction);
+function renderCompareTable(rawAmt, evaluationDate) {
+  const rows = calculateAllProvinces(rawAmt, state.direction, { evaluationDate });
   const tbody = el('compareBody');
   tbody.replaceChildren();
   for (const r of rows) {
+    if (!r.actionsAllowed) continue;
     const tr = document.createElement('tr');
     if (r.province.code === state.province) tr.className = 'selected-row';
     const c1 = document.createElement('td');
@@ -338,6 +613,23 @@ function renderCompareTable(amount) {
   }
 }
 
+function setTrackerRetractedUi(retracted, badFieldId = null, msg = '') {
+  if (trackerError) {
+    trackerError.hidden = !retracted;
+    if (retracted && msg) trackerError.textContent = msg;
+  }
+  const gaugeBox = el('trackerGaugeBox');
+  const verdict = el('trackerVerdict');
+  if (gaugeBox) gaugeBox.hidden = retracted;
+  if (verdict) verdict.hidden = retracted;
+  for (const id of ['q0', 'q1', 'q2', 'q3']) {
+    const input = el(id);
+    if (!input) continue;
+    if (retracted && id === badFieldId) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+}
+
 function renderTracker() {
   const t = messages[currentLang];
   const seq = quarterSequence(state.latestQuarter);
@@ -346,18 +638,34 @@ function renderTracker() {
 
   const quarterModels = seq.map((qItem, idx) => {
     labels[idx].textContent = formatQuarterDisplay(qItem, t);
-    const rawVal = state.quarters[qItem.id] ?? '';
+    const rawVal = rawQuarters[qItem.id] ?? '';
     if (inputs[idx].value !== rawVal) inputs[idx].value = rawVal;
-    return { ...qItem, revenue: parseMoney(rawVal) };
+    return { ...qItem, revenue: rawVal };
   });
 
   el('isRideshare').checked = state.isRideshare;
-  const evalRes = evaluateSmallSupplier(quarterModels, { isRideshare: state.isRideshare });
+  const dateCtx = CalculatorKit.resolveUiEvaluationDate(CalculatorDescriptor, undefined, new Date());
+  const evalRes = evaluateSmallSupplierStrict(quarterModels, {
+    isRideshare: state.isRideshare,
+    evaluationDate: dateCtx.evaluationDate
+  });
+
+  if (!evalRes.actionsAllowed || !evalRes.snapshot) {
+    lastTrackerEval = null;
+    const msg = evalRes.status === 'notApplicable' ? t.dateNotApplicableHint : t.quarterInvalidHint;
+    setTrackerRetractedUi(true, evalRes.errorField, msg);
+    return;
+  }
+
+  lastTrackerEval = evalRes;
+  setTrackerRetractedUi(false);
 
   el('trackerSummary').textContent = tpl(t.thresholdSummary, {
-    total: formatMoney(evalRes.total)
+    total: formatMoneyFromCents(evalRes.totalCents)
   });
-  el('trackerPct').textContent = evalRes.pctOfThreshold.toFixed(1) + '%';
+  el('trackerPct').textContent = currentLang === 'fr'
+    ? evalRes.pctOfThreshold.toFixed(1).replace('.', ',') + '\u00a0%'
+    : evalRes.pctOfThreshold.toFixed(1) + '%';
 
   const fill = el('trackerFill');
   fill.style.width = Math.min(100, evalRes.pctOfThreshold) + '%';
@@ -367,10 +675,10 @@ function renderTracker() {
   verdict.classList.remove('warn', 'danger');
 
   const deltaEl = el('trackerDelta');
-  if (evalRes.overBy > 0) {
-    deltaEl.textContent = tpl(t.exceededText, { amount: formatMoney(evalRes.overBy) });
+  if (evalRes.overByCents > 0) {
+    deltaEl.textContent = tpl(t.exceededText, { amount: formatMoneyFromCents(evalRes.overByCents) });
   } else {
-    deltaEl.textContent = tpl(t.remainingText, { amount: formatMoney(evalRes.remaining) });
+    deltaEl.textContent = tpl(t.remainingText, { amount: formatMoneyFromCents(evalRes.remainingCents) });
   }
 
   const titleEl = el('verdictTitle');
@@ -401,7 +709,7 @@ function renderTracker() {
     fill.classList.add('warn');
     verdict.classList.add('warn');
     titleEl.textContent = tpl(t.statusNear, { pct: evalRes.pctOfThreshold.toFixed(0) });
-    detailEl.textContent = tpl(t.statusNearDetail, { remaining: formatMoney(evalRes.remaining) });
+    detailEl.textContent = tpl(t.statusNearDetail, { remaining: formatMoneyFromCents(evalRes.remainingCents) });
   } else {
     titleEl.textContent = t.statusSmall;
     detailEl.textContent = t.statusSmallDetail;
@@ -439,6 +747,8 @@ function translate() {
     fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
   }
 
+  updateLawNotice();
+  syncStorageBannerUi();
   populateSelectors();
   renderTabs();
   renderCalculator();
@@ -463,24 +773,30 @@ window.addEventListener('languagechange', () => {
   if (!choice) translate();
 });
 
-el('help').onclick = () => dialog.showModal();
+el('help').onclick = () => {
+  hideToast();
+  dialog.showModal();
+};
 
 el('tabCalc').onclick = () => {
   state.tab = 'calc';
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderTabs();
 };
 
 el('tabTracker').onclick = () => {
   state.tab = 'tracker';
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderTabs();
   renderTracker();
 };
 
 el('province').onchange = () => {
   state.province = el('province').value;
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderCalculator();
 };
 
@@ -488,64 +804,75 @@ for (const chip of document.querySelectorAll('.prov-chip')) {
   chip.onclick = () => {
     state.province = chip.dataset.prov;
     el('province').value = state.province;
-    saveState();
+    CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+    persistState();
     renderCalculator();
   };
 }
 
 el('dirFwd').onclick = () => {
   state.direction = 'fwd';
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderCalculator();
 };
 
 el('dirRev').onclick = () => {
   state.direction = 'rev';
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderCalculator();
 };
 
-el('amount').value = state.amount;
+el('amount').value = rawAmount;
 el('amount').addEventListener('input', () => {
-  state.amount = el('amount').value;
-  saveState();
+  rawAmount = el('amount').value;
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  if (rawAmount === '' || parseAmountMinorStrict(rawAmount).ok) {
+    state.amount = rawAmount;
+    persistState();
+  }
   renderCalculator();
 });
 
 el('clearAmount').onclick = () => {
-  const previous = state.amount;
-  if (!previous) return;
+  const previousRaw = rawAmount;
+  const previousValid = state.amount;
+  if (!previousRaw) return;
+  rawAmount = '';
   state.amount = '';
   el('amount').value = '';
-  saveState();
+  CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  persistState();
   renderCalculator();
   showToast(messages[currentLang].clearedToast, 3600, () => {
-    state.amount = previous;
-    el('amount').value = previous;
-    saveState();
+    rawAmount = previousRaw;
+    state.amount = previousValid;
+    el('amount').value = previousRaw;
+    if (previousRaw === '' || parseAmountMinorStrict(previousRaw).ok) persistState();
     renderCalculator();
   });
 };
 
 for (const chip of document.querySelectorAll('.amt-chip')) {
   chip.onclick = () => {
-    state.amount = chip.dataset.amt;
-    el('amount').value = state.amount;
-    saveState();
+    rawAmount = chip.dataset.amt;
+    state.amount = rawAmount;
+    el('amount').value = rawAmount;
+    CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+    persistState();
     renderCalculator();
   };
 }
 
 el('compareDetails').addEventListener('toggle', () => {
-  if (el('compareDetails').open) {
-    renderCompareTable(parseMoney(state.amount));
+  if (el('compareDetails').open && lastTaxEval) {
+    renderCompareTable(rawAmount, lastTaxEval.snapshot.evaluationDate);
   }
 });
 
-function buildCopySummaryText() {
+function buildCopySummaryText(res) {
   const t = messages[currentLang];
-  const amount = parseMoney(state.amount);
-  const res = calculateTax(state.province, amount, state.direction);
   const p = res.province;
   const provName = p[currentLang] || p.en;
   const lines = [
@@ -564,33 +891,60 @@ function buildCopySummaryText() {
   return lines.join('\n');
 }
 
-async function copyTextWithFeedback(text, toastMessage) {
-  let copied = false;
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      copied = true;
-    } catch {}
+function buildLocalizedCsvRows(res) {
+  const t = messages[currentLang];
+  const p = res.province;
+  const rows = [
+    [{ kind: 'text', value: 'Item' }, { kind: 'text', value: 'Amount' }, { kind: 'text', value: 'Currency' }],
+    [{ kind: 'text', value: t.subtotalLabel }, { kind: 'validated-number', minor: BigInt(res.subtotalCents), digits: 2 }, { kind: 'text', value: 'CAD' }]
+  ];
+  if (p.regime === 'HST') {
+    rows.push([{ kind: 'text', value: tpl(t.hstLabel, { rate: formatRatePercent(p.hstBps) }) }, { kind: 'validated-number', minor: BigInt(res.hstCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+    rows.push([{ kind: 'text', value: `${p.code} HST Federal (${formatRatePercent(p.hstFedBps)})` }, { kind: 'validated-number', minor: BigInt(res.hstFedCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+    rows.push([{ kind: 'text', value: `${p.code} HST Provincial (${formatRatePercent(p.hstProvBps)})` }, { kind: 'validated-number', minor: BigInt(res.hstProvCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+  } else if (p.provBps > 0) {
+    rows.push([{ kind: 'text', value: tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) }) }, { kind: 'validated-number', minor: BigInt(res.gstCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+    rows.push([{ kind: 'text', value: tpl(t.provTaxLabel, { label: p.provLabel, rate: formatRatePercent(p.provBps) }) }, { kind: 'validated-number', minor: BigInt(res.provTaxCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+  } else {
+    rows.push([{ kind: 'text', value: tpl(t.gstLabel, { rate: formatRatePercent(p.gstBps) }) }, { kind: 'validated-number', minor: BigInt(res.gstCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
   }
-  if (!copied) {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.append(area);
-    area.select();
-    try { copied = document.execCommand('copy'); } catch {}
-    area.remove();
-  }
-  if (copied) showToast(toastMessage);
+  rows.push([{ kind: 'text', value: t.grandTotalLabel }, { kind: 'validated-number', minor: BigInt(res.totalCents), digits: 2 }, { kind: 'text', value: 'CAD' }]);
+  return rows;
 }
 
-el('copySummary').onclick = () => {
-  copyTextWithFeedback(buildCopySummaryText(), messages[currentLang].copiedToast);
+el('copySummary').onclick = async () => {
+  if (!lastTaxEval || !lastTaxEval.snapshot) return;
+  const expectedRevision = lastTaxEval.snapshot.revision;
+  const copyRes = await CalculatorKit.copyTextWithFallback(buildCopySummaryText(lastTaxEval), {
+    fallbackContainer: copyFallbackBox,
+    fallbackTextarea: copyFallbackArea,
+    isCurrentRevision: () => Boolean(lastTaxEval?.snapshot && lastTaxEval.snapshot.revision === expectedRevision)
+  });
+  if (copyRes.method === 'stale-revision-aborted') return;
+  showToast(copyRes.ok ? messages[currentLang].copiedToast : messages[currentLang].copyManualHint);
 };
 
+if (closeCopyFallbackBtn) {
+  closeCopyFallbackBtn.onclick = () => {
+    CalculatorKit.clearCopyFallback(copyFallbackBox, copyFallbackArea);
+  };
+}
+
+const exportCsvBtn = el('exportCsvBtn');
+if (exportCsvBtn) {
+  exportCsvBtn.onclick = () => {
+    if (!lastTaxEval || !lastTaxEval.snapshot) return;
+    const out = CalculatorKit.downloadCsvSnapshot(
+      buildLocalizedCsvRows(lastTaxEval),
+      `ca-gst-hst-${lastTaxEval.province.code}-${lastTaxEval.snapshot.evaluationDate}.csv`
+    );
+    if (out.ok) showToast(messages[currentLang].csvExportedToast);
+  };
+}
+
 async function shareCalculatorLink() {
+  if (!lastTaxEval || !lastTaxEval.snapshot) return;
+  const expectedRevision = lastTaxEval.snapshot.revision;
   const params = new URLSearchParams({
     prov: state.province,
     dir: state.direction,
@@ -612,7 +966,13 @@ async function shareCalculatorLink() {
       if (err && err.name === 'AbortError') return;
     }
   }
-  await copyTextWithFeedback(shareUrl, messages[currentLang].linkCopiedToast);
+  const copyRes = await CalculatorKit.copyTextWithFallback(shareUrl, {
+    fallbackContainer: copyFallbackBox,
+    fallbackTextarea: copyFallbackArea,
+    isCurrentRevision: () => Boolean(lastTaxEval?.snapshot && lastTaxEval.snapshot.revision === expectedRevision)
+  });
+  if (copyRes.method === 'stale-revision-aborted') return;
+  showToast(copyRes.ok ? messages[currentLang].linkCopiedToast : messages[currentLang].copyManualHint);
 }
 
 el('shareLink').onclick = shareCalculatorLink;
@@ -620,7 +980,7 @@ el('dialogShare').onclick = shareCalculatorLink;
 
 el('latestQuarter').onchange = () => {
   state.latestQuarter = el('latestQuarter').value;
-  saveState();
+  persistState();
   renderTracker();
 };
 
@@ -628,15 +988,19 @@ el('latestQuarter').onchange = () => {
   inputEl.addEventListener('input', () => {
     const seq = quarterSequence(state.latestQuarter);
     const qId = seq[idx].id;
-    state.quarters[qId] = inputEl.value;
-    saveState();
+    const rawVal = inputEl.value;
+    rawQuarters[qId] = rawVal;
+    if (rawVal === '' || parseAmountMinorStrict(rawVal, { allowEmptyAsZero: true }).ok) {
+      state.quarters[qId] = rawVal;
+      persistState();
+    }
     renderTracker();
   });
 });
 
 el('isRideshare').onchange = () => {
   state.isRideshare = el('isRideshare').checked;
-  saveState();
+  persistState();
   renderTracker();
 };
 
@@ -644,28 +1008,32 @@ el('loadSample').onclick = () => {
   const seq = quarterSequence(state.latestQuarter);
   const samples = ['6800', '7400', '8900', '8200'];
   seq.forEach((qItem, idx) => {
+    rawQuarters[qItem.id] = samples[idx];
     state.quarters[qItem.id] = samples[idx];
   });
   state.isRideshare = false;
-  saveState();
+  persistState();
   renderTracker();
   showToast(messages[currentLang].sampleLoadedToast);
 };
 
 el('resetTracker').onclick = () => {
   const seq = quarterSequence(state.latestQuarter);
+  const prevRaw = { ...rawQuarters };
   const prevQuarters = { ...state.quarters };
   const prevRideshare = state.isRideshare;
   for (const qItem of seq) {
+    delete rawQuarters[qItem.id];
     delete state.quarters[qItem.id];
   }
   state.isRideshare = false;
-  saveState();
+  persistState();
   renderTracker();
   showToast(messages[currentLang].resetToast, 4000, () => {
+    rawQuarters = prevRaw;
     state.quarters = prevQuarters;
     state.isRideshare = prevRideshare;
-    saveState();
+    persistState();
     renderTracker();
   });
 };

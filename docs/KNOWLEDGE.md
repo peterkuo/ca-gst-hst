@@ -1,6 +1,6 @@
 # ca-gst-hst 專案知識庫
 
-> 最後壓縮日期：2026-12-26
+> 最後壓縮日期：2026-12-31
 > 本檔為 `ca-gst-hst` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手；壓縮後建議 ≤ 150 行）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -33,4 +33,6 @@
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-（目前無）
+- 2026-12-31｜A 軌 `calculator-kit` L1 同位取代（`v004`）｜將 13 省稅率、雙稅額尾差守恆與 CRA `$30,000` 門檻全數遷移至純 JSON 描述檔 `tools/calculator-kit/descriptor.json`（零 JS 計算邏輯），`tax.js` 退化為薄轉接層；`app.js` 接入 `createRevisionSafeStorage`（`ca-gst-hst.state.v1` ↔ `v2` 雙向鏡像回退）、`copyTextWithFallback` 與 BOM CSV 匯出，並移除舊版 capture-phase 補丁。
+- 2026-12-31｜踩坑：`.top-bar` 窄螢幕 `flex-wrap: wrap` 導致手機頁首飆高至 `105px`｜取消 `.top-bar` 換行並設 `.brand { flex: 1 1 auto; min-width: 0; }`，手機 `390×844` 頁首降回單行 `44px`，桌機 `1280×800` 雙欄剛好一屏（`sh=800`）。
+- 2026-12-31｜踩坑：`mutation-test.mjs` M14 假定每個描述符皆含 `solve.monotoneLinear`｜閉式反算 App（如 `ca-gst-hst` 的 `rev`）刪除 `r230Probes.inverses` 不會觸發編譯攔截，已透過 `audit.mjs submit` 提請共通規範改善。

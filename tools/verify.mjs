@@ -135,7 +135,7 @@ test('one portable file with same version and full license', () => {
   assert.ok(html.includes(read('version.js').trim()));
   const stripped = html
     .replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '')
-    .replace(/<a id="otherApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="otherApps">[^<]*<\/a>/g, '');
+    .replace(/<a id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="otherApps">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=ca-gst-hst&amp;lang=en"/);
   assert.doesNotMatch(read('style.css'), /@import\b|url\(/i);
@@ -453,4 +453,172 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     const wired = new RegExp(`(['"\`#])${escaped}\\b`).test(scripts);
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
+});
+
+test('calculator-kit single-repo bundle, LAW_META, and all independent Oracles pass', () => {
+  const CK = require('../calc-kit.js');
+  const DESC = require('../calc-descriptor.js');
+  const oracles = JSON.parse(read('tools/oracles/index.json'));
+  const engine = CK.createCalculatorEngine(DESC);
+
+  assert.equal(tax.LAW_META.region, 'CA');
+  assert.equal(tax.LAW_META.taxYear, 2026);
+  assert.equal(tax.LAW_META.reviewDue, '2027-01-15');
+  assert.equal(tax.needsLawReview(new Date('2027-01-15T12:00:00Z')), false);
+  assert.equal(tax.needsLawReview(new Date('2027-01-16T12:00:00Z')), true);
+  assert.match(read('index.html'), /data-region="CA"/);
+
+  // Explicit post-window evaluationDate is strictly rejected (no stale-year fallback)
+  const outOfWindow = tax.calculateTaxStrict('ON', '100.00', 'fwd', { evaluationDate: '2027-01-01' });
+  assert.equal(outOfWindow.actionsAllowed, false);
+  assert.equal(outOfWindow.status, 'notApplicable');
+
+  // Verify every independent Oracle case
+  for (const oc of oracles.cases) {
+    const res = engine.evaluate(oc.input, oc.evaluationDate ? { evaluationDate: oc.evaluationDate } : {});
+    assert.equal(res.actionsAllowed, true, `Oracle ${oc.id} failed: ${res.reason}`);
+    for (const [k, want] of Object.entries(oc.expected)) {
+      const got = res.snapshot.outputs[k];
+      assert.equal(typeof got === 'bigint' ? got.toString() : String(got), String(want), `${oc.id}.${k}`);
+    }
+  }
+});
+
+test('multi-province GST/HST/PST/QST tail-cent conservation and negative input rejection', () => {
+  const sampleAmounts = ['0.00', '0.01', '0.05', '0.33', '0.67', '0.99', '1.00', '19.95', '99.99', '100.00', '100.01', '1234.56', '999999.99'];
+  for (const p of tax.PROVINCES) {
+    for (const dir of ['fwd', 'rev']) {
+      for (const amt of sampleAmounts) {
+        const res = tax.calculateTaxStrict(p.code, amt, dir);
+        assert.equal(res.actionsAllowed, true, `${p.code} ${dir} ${amt}`);
+        assert.equal(res.subtotalCents + res.totalTaxCents, res.totalCents, `sum conservation ${p.code} ${dir} ${amt}`);
+        if (p.regime === 'HST') {
+          assert.equal(res.hstFedCents + res.hstProvCents, res.hstCents, `HST split ${p.code} ${dir} ${amt}`);
+          assert.equal(res.hstCents, res.totalTaxCents, `HST total ${p.code} ${dir} ${amt}`);
+        } else {
+          assert.equal(res.gstCents + res.provTaxCents, res.totalTaxCents, `dual split ${p.code} ${dir} ${amt}`);
+        }
+        if (dir === 'rev') {
+          assert.equal(res.totalCents, res.inputCents, `rev total===input ${p.code} ${amt}`);
+        } else {
+          assert.equal(res.subtotalCents, res.inputCents, `fwd sub===input ${p.code} ${amt}`);
+        }
+      }
+    }
+  }
+
+  // CA-GST-HST-P1-001: Negative and malformed values must NEVER be converted to positive/zero
+  for (const bad of ['-100', '-100.00', '-0.01', '1,23', '100.123', '1.2.3', '1e5', 'abc', '', '1000000000.00']) {
+    const r = tax.calculateTaxStrict('ON', bad, 'rev');
+    assert.equal(r.actionsAllowed, false, `must reject bad amount: ${JSON.stringify(bad)}`);
+    assert.equal(r.totalCents, null);
+  }
+  const badTracker = tax.evaluateSmallSupplierStrict([
+    { year: 2026, q: 1, revenue: '-500' },
+    { year: 2026, q: 2, revenue: '0' },
+    { year: 2026, q: 3, revenue: '0' },
+    { year: 2026, q: 4, revenue: '0' }
+  ]);
+  assert.equal(badTracker.actionsAllowed, false);
+  assert.equal(badTracker.errorField, 'q0');
+});
+
+test('Date.UTC quarter deadlines handle leap years and year boundaries deterministically', () => {
+  assert.deepEqual(tax.quarterDateDeadlines(2023, 4), {
+    ceaseSmallSupplierDate: '2024-01-31',
+    effectiveChargeDate: '2024-02-01',
+    registerDeadlineDate: '2024-03-01' // 2024 leap year Feb has 29 days -> Feb 1 + 29d = Mar 1
+  });
+  assert.deepEqual(tax.quarterDateDeadlines(2025, 4), {
+    ceaseSmallSupplierDate: '2026-01-31',
+    effectiveChargeDate: '2026-02-01',
+    registerDeadlineDate: '2026-03-02' // 2026 non-leap year -> Feb 1 + 29d = Mar 2
+  });
+  assert.deepEqual(tax.quarterDateDeadlines(2026, 1), {
+    ceaseSmallSupplierDate: '2026-04-30',
+    effectiveChargeDate: '2026-05-01',
+    registerDeadlineDate: '2026-05-30'
+  });
+  assert.deepEqual(tax.quarterDateDeadlines(2026, 2), {
+    ceaseSmallSupplierDate: '2026-07-31',
+    effectiveChargeDate: '2026-08-01',
+    registerDeadlineDate: '2026-08-30'
+  });
+  assert.deepEqual(tax.quarterDateDeadlines(2026, 3), {
+    ceaseSmallSupplierDate: '2026-10-31',
+    effectiveChargeDate: '2026-11-01',
+    registerDeadlineDate: '2026-11-30'
+  });
+  assert.deepEqual(tax.quarterSequence('2026-Q1').map(x => x.id), [
+    '2025-Q2', '2025-Q3', '2025-Q4', '2026-Q1'
+  ]);
+  assert.throws(() => tax.quarterDateDeadlines(2026, 5));
+});
+
+test('v1 -> v2 storage migration and rollback drill preserve ca-gst-hst.state.v1 data', () => {
+  const CK = require('../calc-kit.js');
+  const map = new Map();
+  const adapter = {
+    get: k => (map.has(k) ? map.get(k) : null),
+    set: (k, v) => { map.set(k, String(v)); return map.get(k) === String(v); },
+    remove: k => { map.delete(k); return !map.has(k); }
+  };
+  const v1Seed = {
+    schemaVersion: 1,
+    tab: 'tracker',
+    province: 'QC',
+    direction: 'rev',
+    amount: '250.50',
+    latestQuarter: '2026-Q4',
+    quarters: { '2026-Q1': '6000', '2026-Q2': '7000', '2026-Q3': '8000', '2026-Q4': '9500' },
+    isRideshare: false
+  };
+  adapter.set('ca-gst-hst.state.v1', JSON.stringify(v1Seed));
+
+  const validateV2 = s => Boolean(
+    s && s.schemaVersion === 2 && tax.PROVINCE_MAP[s.province] &&
+    (s.direction === 'fwd' || s.direction === 'rev') &&
+    (s.amount === '' || tax.parseAmountMinorStrict(s.amount).ok) &&
+    typeof s.latestQuarter === 'string' && /^\d{4}-Q[1-4]$/.test(s.latestQuarter) &&
+    s.quarters && typeof s.quarters === 'object' && typeof s.isRideshare === 'boolean'
+  );
+  const ctrl = CK.createRevisionSafeStorage({
+    appId: 'ca-gst-hst',
+    legacyKey: 'ca-gst-hst.state.v1',
+    v2Key: 'ca-gst-hst.state.v2',
+    targetSchemaVersion: 2,
+    defaultState: { ...v1Seed, schemaVersion: 2, amount: '100', province: 'ON', direction: 'fwd', tab: 'calc' },
+    validateV2,
+    transformV1ToV2: v1 => ({ ...v1, schemaVersion: 2 }),
+    projectV2ToV1: v2 => ({ lossless: true, v1State: { ...v2, schemaVersion: 1 } }),
+    adapter
+  });
+
+  // 1. Migrate v1 -> v2
+  const loaded = ctrl.load();
+  assert.equal(loaded.status, 'migrated-v1-to-v2');
+  assert.equal(loaded.state.province, 'QC');
+  assert.equal(loaded.state.amount, '250.50');
+
+  // 2. Mutate in v2 (saves mirror to v1)
+  const mutated = { ...loaded.state, province: 'NS', amount: '199.99', quarters: { ...loaded.state.quarters, '2026-Q4': '10000' } };
+  const saved = ctrl.save(mutated);
+  assert.equal(saved.saved, true);
+  assert.equal(saved.mirrorSaved, true);
+
+  // 3. Simulate rollback to v1 & user edit on v1
+  adapter.remove('ca-gst-hst.state.v2');
+  const rolledBackV1 = JSON.parse(adapter.get('ca-gst-hst.state.v1'));
+  assert.equal(rolledBackV1.province, 'NS');
+  assert.equal(rolledBackV1.amount, '199.99');
+  assert.equal(rolledBackV1.quarters['2026-Q4'], '10000');
+  rolledBackV1.amount = '500.00';
+  adapter.set('ca-gst-hst.state.v1', JSON.stringify(rolledBackV1));
+
+  // 4. Re-upgrade to v2 preserves rollback edits
+  const reloaded = ctrl.load();
+  assert.equal(reloaded.status, 'migrated-v1-to-v2');
+  assert.equal(reloaded.state.province, 'NS');
+  assert.equal(reloaded.state.amount, '500.00');
+  assert.equal(reloaded.state.quarters['2026-Q4'], '10000');
 });

@@ -1,0 +1,713 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ca-gst-hst",
+  "cases": [
+    {
+      "id": "CA-LAW-SPEC-CASE1-ON-100",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA Charge and Collect the Tax (2026)",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "hstCents": "1300",
+        "hstFedCents": "500",
+        "hstProvCents": "800",
+        "totalTaxCents": "1300",
+        "totalCents": "11300"
+      },
+      "derivation": [
+        "ON HST = 13% (5% federal + 8% provincial)",
+        "subtotal = 10000 cents (C$100.00)",
+        "hst = round_half_up(10000 * 13000 / 100000) = 1300 cents (C$13.00)",
+        "hstFed = 500, hstProv = 1300 - 500 = 800",
+        "total = 10000 + 1300 = 11300 cents (C$113.00)"
+      ]
+    },
+    {
+      "id": "CA-LAW-SPEC-CASE2-NS-100",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA NS 14% HST effective 2025-04-01",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "province": "NS",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "hstCents": "1400",
+        "hstFedCents": "500",
+        "hstProvCents": "900",
+        "totalTaxCents": "1400",
+        "totalCents": "11400"
+      },
+      "derivation": [
+        "NS reduced HST from 15% to 14% effective 2025-04-01 (5% federal + 9% provincial)",
+        "hst = round_half_up(10000 * 14000 / 100000) = 1400 cents (C$14.00)",
+        "hstFed = 500, hstProv = 1400 - 500 = 900",
+        "total = 10000 + 1400 = 11400 cents (C$114.00)"
+      ]
+    },
+    {
+      "id": "CA-LAW-SPEC-CASE3-QC-100",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S2: Revenu Québec GST 5% + QST 9.975%",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "province": "QC",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "gstCents": "500",
+        "provTaxCents": "998",
+        "hstCents": "0",
+        "totalTaxCents": "1498",
+        "totalCents": "11498"
+      },
+      "derivation": [
+        "QC applies 5% GST and 9.975% QST independently on the pre-tax price",
+        "gst = round_half_up(10000 * 5000 / 100000) = 500 cents (C$5.00)",
+        "qst = round_half_up(10000 * 9975 / 100000) = round_half_up(997.5) = 998 cents (C$9.98)",
+        "totalTax = 500 + 998 = 1498 cents; total = 11498 cents (C$114.98)"
+      ]
+    },
+    {
+      "id": "CA-LAW-SPEC-CASE4-BC-100",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA Charge and Collect the Tax",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "province": "BC",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "gstCents": "500",
+        "provTaxCents": "700",
+        "totalTaxCents": "1200",
+        "totalCents": "11200"
+      },
+      "derivation": [
+        "BC = 5% GST + 7% PST = 12% combined",
+        "gst = 500 cents, pst = 700 cents, totalTax = 1200 cents, total = 11200 cents (C$112.00)"
+      ]
+    },
+    {
+      "id": "CA-LAW-SPEC-CASE5-AB-100",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA Charge and Collect the Tax",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "province": "AB",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "gstCents": "500",
+        "provTaxCents": "0",
+        "totalTaxCents": "500",
+        "totalCents": "10500"
+      },
+      "derivation": [
+        "AB = 5% federal GST only",
+        "gst = 500 cents, pst = 0, total = 10500 cents (C$105.00)"
+      ]
+    },
+    {
+      "id": "CA-FWD-NB-15PCT-100",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA Atlantic HST 15%"
+      ],
+      "input": {
+        "province": "NB",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "hstCents": "1500",
+        "hstFedCents": "500",
+        "hstProvCents": "1000",
+        "totalCents": "11500"
+      },
+      "derivation": [
+        "NB HST = 15% (5% federal + 10% provincial)",
+        "hst = 1500 cents (fed 500 + prov 1000), total = 11500 cents"
+      ]
+    },
+    {
+      "id": "CA-FWD-SK-11PCT-100",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA SK 5% GST + 6% PST"
+      ],
+      "input": {
+        "province": "SK",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "gstCents": "500",
+        "provTaxCents": "600",
+        "totalTaxCents": "1100",
+        "totalCents": "11100"
+      },
+      "derivation": [
+        "SK = 5% GST + 6% PST = 11% combined",
+        "gst = 500 cents, pst = 600 cents, total = 11100 cents"
+      ]
+    },
+    {
+      "id": "CA-REV-ON-113",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA ON 13% HST"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "rev",
+        "amount": "113.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "10000",
+        "hstCents": "1300",
+        "hstFedCents": "500",
+        "hstProvCents": "800",
+        "totalTaxCents": "1300",
+        "totalCents": "11300"
+      },
+      "derivation": [
+        "subtotal = round_half_up(11300 * 100000 / 113000) = 10000 cents",
+        "totalTax = 11300 - 10000 = 1300 cents; hstFed = round_half_up(1300 * 5000 / 13000) = 500; hstProv = 800"
+      ]
+    },
+    {
+      "id": "CA-REV-QC-100-CONSERVATION",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S2: Revenu Québec GST+QST extraction",
+        "ca-gst-hst/tools/verify.mjs"
+      ],
+      "input": {
+        "province": "QC",
+        "direction": "rev",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "8698",
+        "gstCents": "435",
+        "provTaxCents": "867",
+        "totalTaxCents": "1302",
+        "totalCents": "10000"
+      },
+      "derivation": [
+        "10000 * 100000 / 114975 = 8697.542944... -> round_half_up = 8698 cents",
+        "totalTax = 10000 - 8698 = 1302 cents",
+        "gst = round_half_up(1302 * 5000 / 14975) = round_half_up(434.72454...) = 435 cents",
+        "qst = 1302 - 435 = 867 cents (exact conservation: 435 + 867 === 1302, 8698 + 1302 === 10000)"
+      ]
+    },
+    {
+      "id": "CA-HST-SPLIT-TAIL-ON-0P33",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "S1: CRA ON 13% HST split conservation"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "0.33",
+        "q0Rev": "0.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "subtotalCents": "33",
+        "hstCents": "4",
+        "hstFedCents": "2",
+        "hstProvCents": "2",
+        "totalTaxCents": "4",
+        "totalCents": "37"
+      },
+      "derivation": [
+        "hst = round_half_up(33 * 13000 / 100000) = round_half_up(4.29) = 4 cents",
+        "hstFed = round_half_up(33 * 5000 / 100000) = round_half_up(1.65) = 2 cents",
+        "hstProv = 4 - 2 = 2 cents (prevents naive round(33*0.08)=3 mismatch so 2+2===4)"
+      ]
+    },
+    {
+      "id": "CA-TRACKER-EXACT-30K",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "CRA Small-Supplier $30,000 Rule",
+        "ca-gst-hst/tools/verify.mjs"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "7500.00",
+        "q1Rev": "7500.00",
+        "q2Rev": "7500.00",
+        "q3Rev": "7500.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "trackerTotalCents": "3000000",
+        "trackerRemainingCents": "0",
+        "trackerOverByCents": "0",
+        "trackerPctTenths": "1000",
+        "trackerStatus": "near-threshold",
+        "trackerTriggerIdx": "-1"
+      },
+      "derivation": [
+        "4 * $7,500.00 = $30,000.00 (3,000,000 cents)",
+        "Exact $30,000 does NOT exceed $30,000 -> status = near-threshold, remaining = 0, overBy = 0"
+      ]
+    },
+    {
+      "id": "CA-TRACKER-FOUR-Q-BREACH",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "CRA Small-Supplier 4-Quarter Rule",
+        "ca-gst-hst/tools/verify.mjs"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "5000.00",
+        "q1Rev": "8000.00",
+        "q2Rev": "10000.00",
+        "q3Rev": "9000.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "trackerTotalCents": "3200000",
+        "trackerRemainingCents": "0",
+        "trackerOverByCents": "200000",
+        "trackerStatus": "four-quarter-exceeded",
+        "trackerTriggerIdx": "3"
+      },
+      "derivation": [
+        "Cumulative: q0=$5k, q1=$13k, q2=$23k, q3=$32k > $30k",
+        "Triggered at index 3 (Q4); overBy = $2,000.00 (200,000 cents)"
+      ]
+    },
+    {
+      "id": "CA-TRACKER-SINGLE-Q-BREACH",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "CRA Small-Supplier Single-Quarter Rule",
+        "ca-gst-hst/tools/verify.mjs"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "0.00",
+        "q1Rev": "30001.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": false
+      },
+      "expected": {
+        "trackerTotalCents": "3000100",
+        "trackerRemainingCents": "0",
+        "trackerOverByCents": "100",
+        "trackerStatus": "single-quarter-exceeded",
+        "trackerTriggerIdx": "1"
+      },
+      "derivation": [
+        "q1 = $30,001.00 > $30,000.00 single-quarter threshold",
+        "status = single-quarter-exceeded, triggerIdx = 1"
+      ]
+    },
+    {
+      "id": "CA-TRACKER-RIDESHARE",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "ca-2025apr-2026",
+      "sourceRefs": [
+        "CRA Taxi & Ride-Sharing $0 Threshold",
+        "ca-gst-hst/tools/verify.mjs"
+      ],
+      "input": {
+        "province": "ON",
+        "direction": "fwd",
+        "amount": "100.00",
+        "q0Rev": "500.00",
+        "q1Rev": "0.00",
+        "q2Rev": "0.00",
+        "q3Rev": "0.00",
+        "isRideshare": true
+      },
+      "expected": {
+        "trackerTotalCents": "50000",
+        "trackerRemainingCents": "2950000",
+        "trackerOverByCents": "0",
+        "trackerStatus": "rideshare-required",
+        "trackerTriggerIdx": "-1"
+      },
+      "derivation": [
+        "Taxi and commercial ride-sharing do not qualify for the $30,000 small-supplier exception",
+        "isRideshare = true -> status = rideshare-required, triggerIdx = -1"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "CA-GST-HST-P1-001: Non-negative CAD up to $999,999,999.99 (2 decimals, dot decimal, comma grouping, strict rejection of negative/malformed strings)",
+      "digits": 2,
+      "decimal": ".",
+      "group": ",",
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "99999999999",
+      "grouped": [
+        "1,234.56",
+        123456
+      ],
+      "extra": [
+        [
+          "-100",
+          null
+        ],
+        [
+          "-100.00",
+          null
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "100.123",
+          null
+        ],
+        [
+          "1.2.3",
+          null
+        ],
+        [
+          "1e5",
+          null
+        ],
+        [
+          "１００.５０",
+          10050
+        ],
+        [
+          "999999999.99",
+          99999999999
+        ],
+        [
+          "1000000000.00",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "amountField": {
+        "basis": "CA-GST-HST-P1-001: Invalid or negative CAD amount retracts totalCents and recovers cleanly",
+        "field": "amount",
+        "outputId": "totalCents",
+        "valid": [
+          "100.00",
+          11300
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "-100.00",
+            null
+          ],
+          [
+            "1,23",
+            null
+          ],
+          [
+            "100.123",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "1000000000.00",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "1,000.00",
+            113000
+          ]
+        ]
+      },
+      "quarterRevField": {
+        "basis": "CA-TRACKER-FIELD-001: Invalid/negative quarterly revenue retracts trackerStatus and recovers cleanly",
+        "field": "q0Rev",
+        "outputId": "trackerTotalCents",
+        "valid": [
+          "5000.00",
+          500000
+        ],
+        "cases": [
+          [
+            "-500",
+            null
+          ],
+          [
+            "1,23",
+            null
+          ],
+          [
+            "100.999",
+            null
+          ],
+          [
+            "",
+            0
+          ],
+          [
+            "30000.00",
+            3000000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "smallSupplierNearBoundary": {
+        "basis": "CA-TRACKER-NEAR-24K: 80% ($24,000.00) flips status from small-supplier to near-threshold",
+        "field": "q0Rev",
+        "outputId": "trackerStatus",
+        "before": [
+          {
+            "q0Rev": "23999.99",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "small-supplier"
+        ],
+        "at": [
+          {
+            "q0Rev": "24000.00",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "near-threshold"
+        ],
+        "after": [
+          {
+            "q0Rev": "24000.01",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "near-threshold"
+        ]
+      },
+      "smallSupplier30kBoundary": {
+        "basis": "CA-TRACKER-30K-THRESHOLD: Exact $30,000.00 stays near-threshold; $30,000.01 triggers single-quarter-exceeded",
+        "field": "q0Rev",
+        "outputId": "trackerStatus",
+        "before": [
+          {
+            "q0Rev": "29999.99",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "near-threshold"
+        ],
+        "at": [
+          {
+            "q0Rev": "30000.00",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "near-threshold"
+        ],
+        "after": [
+          {
+            "q0Rev": "30000.01",
+            "q1Rev": "0",
+            "q2Rev": "0",
+            "q3Rev": "0"
+          },
+          "single-quarter-exceeded"
+        ]
+      },
+      "fourQuarterExceedBoundary": {
+        "basis": "CA-TRACKER-4Q-THRESHOLD: Exact $30,000.00 across 4 quarters stays near-threshold; +1 cent triggers four-quarter-exceeded",
+        "field": "q3Rev",
+        "outputId": "trackerStatus",
+        "before": [
+          {
+            "q0Rev": "7500",
+            "q1Rev": "7500",
+            "q2Rev": "7500",
+            "q3Rev": "7499.99"
+          },
+          "near-threshold"
+        ],
+        "at": [
+          {
+            "q0Rev": "7500",
+            "q1Rev": "7500",
+            "q2Rev": "7500",
+            "q3Rev": "7500.00"
+          },
+          "near-threshold"
+        ],
+        "after": [
+          {
+            "q0Rev": "7500",
+            "q1Rev": "7500",
+            "q2Rev": "7500",
+            "q3Rev": "7500.01"
+          },
+          "four-quarter-exceeded"
+        ]
+      },
+      "nsHst14Boundary": {
+        "basis": "CA-NS-HST-14PCT: Nova Scotia HST 14% effective 2025-04-01",
+        "field": "amount",
+        "outputId": "totalCents",
+        "before": [
+          {
+            "province": "NS",
+            "direction": "fwd",
+            "amount": "99.99"
+          },
+          11399
+        ],
+        "at": [
+          {
+            "province": "NS",
+            "direction": "fwd",
+            "amount": "100.00"
+          },
+          11400
+        ],
+        "after": [
+          {
+            "province": "NS",
+            "direction": "fwd",
+            "amount": "100.01"
+          },
+          11401
+        ]
+      }
+    }
+  }
+}

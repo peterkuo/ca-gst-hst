@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="CA" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
   <script defer src="./tax.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
@@ -29,12 +31,21 @@
     <header class="top-bar">
       <div class="brand">
         <strong data-text="appName">Canada GST/PST/HST Calc</strong>
-        <small class="release-meta" dir="ltr"><span id="version">v001</span> · Beta · by TaiOne</small>
+        <small class="release-meta" dir="ltr"><span id="version">v004</span> · Beta · by TaiOne</small>
       </div>
       <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
     </header>
 
     <p class="region-badge" data-text="regionBadge">Canada · 13 Provinces &amp; Territories · 2026 CRA Rates</p>
+
+    <p id="lawWarning" class="law-banner" role="status" hidden></p>
+
+    <div id="storageBanner" class="error-banner" hidden role="status">
+      <span id="storageBannerMsg" data-text="storageRecoveryMsg">Saved settings belong to a newer or unreadable format. Running on safe defaults.</span>
+      <div class="error-actions">
+        <button id="recoverStorageBtn" type="button" data-text="storageRecoverBtn">Reset saved data</button>
+      </div>
+    </div>
 
     <div id="errorFallback" class="error-banner" hidden role="alert">
       <span data-text="errorBanner">Something went wrong displaying this calculation.</span>
@@ -49,70 +60,100 @@
     </div>
 
     <section id="panelCalc" role="tabpanel" aria-labelledby="tabCalc">
-      <div class="card control-card">
-        <div class="field">
-          <label for="province" data-text="provinceLabel">Province or territory</label>
-          <select id="province"></select>
-          <div class="chip-row" aria-label="Quick province selection">
-            <button type="button" class="chip prov-chip" data-prov="ON">ON 13%</button>
-            <button type="button" class="chip prov-chip" data-prov="BC">BC 12%</button>
-            <button type="button" class="chip prov-chip" data-prov="QC">QC 14.975%</button>
-            <button type="button" class="chip prov-chip" data-prov="AB">AB 5%</button>
-            <button type="button" class="chip prov-chip" data-prov="NS">NS 14%</button>
+      <div class="calc-layout">
+        <div class="card control-card">
+          <div class="field">
+            <label for="province" data-text="provinceLabel">Province or territory</label>
+            <select id="province"></select>
+            <div class="chip-row" aria-label="Quick province selection">
+              <button type="button" class="chip prov-chip" data-prov="ON">ON 13%</button>
+              <button type="button" class="chip prov-chip" data-prov="BC">BC 12%</button>
+              <button type="button" class="chip prov-chip" data-prov="QC">QC 14.975%</button>
+              <button type="button" class="chip prov-chip" data-prov="AB">AB 5%</button>
+              <button type="button" class="chip prov-chip" data-prov="NS">NS 14%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label" data-text="directionLabel">Calculation mode</span>
+            <div class="seg" role="group">
+              <button id="dirFwd" type="button" aria-pressed="true" data-text="dirFwd">Add tax (Pre-tax → Total)</button>
+              <button id="dirRev" type="button" aria-pressed="false" data-text="dirRev">Extract tax (Total → Pre-tax)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="amount" data-text="amountLabel">Amount (CAD)</label>
+            <div class="money-row">
+              <span class="currency-prefix" dir="ltr">$</span>
+              <input id="amount" size="1" type="text" inputmode="decimal" autocomplete="off" placeholder="100.00" value="100">
+              <button id="clearAmount" type="button" class="quiet-btn" data-text="clear">Clear</button>
+            </div>
+            <p id="amountError" class="field-error" role="alert" data-text="amountInvalidHint" hidden>Enter a non-negative CAD amount up to 999,999,999.99 (max 2 decimals).</p>
+            <div class="chip-row" aria-label="Preset amounts">
+              <button type="button" class="chip amt-chip" data-amt="50" dir="ltr">$50</button>
+              <button type="button" class="chip amt-chip" data-amt="100" dir="ltr">$100</button>
+              <button type="button" class="chip amt-chip" data-amt="500" dir="ltr">$500</button>
+              <button type="button" class="chip amt-chip" data-amt="1000" dir="ltr">$1,000</button>
+            </div>
           </div>
         </div>
 
-        <div class="field">
-          <span class="field-label" data-text="directionLabel">Calculation mode</span>
-          <div class="seg" role="group">
-            <button id="dirFwd" type="button" aria-pressed="true" data-text="dirFwd">Add tax (Pre-tax → Total)</button>
-            <button id="dirRev" type="button" aria-pressed="false" data-text="dirRev">Extract tax (Total → Pre-tax)</button>
+        <div id="resultCard" class="card result-card" aria-live="polite">
+          <div class="headline-box">
+            <span id="primaryResultLabel" class="headline-label" data-text="primaryResultFwd">Total with tax (CAD)</span>
+            <output id="primaryResultValue" class="headline-value" dir="ltr">$113.00</output>
           </div>
-        </div>
 
-        <div class="field">
-          <label for="amount" data-text="amountLabel">Amount (CAD)</label>
-          <div class="money-row">
-            <span class="currency-prefix" dir="ltr">$</span>
-            <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="100.00" value="100">
-            <button id="clearAmount" type="button" class="quiet-btn" data-text="clear">Clear</button>
-          </div>
-          <div class="chip-row" aria-label="Preset amounts">
-            <button type="button" class="chip amt-chip" data-amt="50" dir="ltr">$50</button>
-            <button type="button" class="chip amt-chip" data-amt="100" dir="ltr">$100</button>
-            <button type="button" class="chip amt-chip" data-amt="500" dir="ltr">$500</button>
-            <button type="button" class="chip amt-chip" data-amt="1000" dir="ltr">$1,000</button>
-          </div>
-        </div>
-      </div>
+          <dl class="breakdown">
+            <div class="bk-row">
+              <dt data-text="subtotalLabel">Pre-tax subtotal</dt>
+              <dd id="valSubtotal" dir="ltr">$100.00</dd>
+            </div>
+            <div id="taxRows" class="bk-tax-group"></div>
+            <div class="bk-row bk-total-tax">
+              <dt id="labelTotalTax">Total sales tax (13%)</dt>
+              <dd id="valTotalTax" dir="ltr">$13.00</dd>
+            </div>
+            <div class="bk-row bk-grand">
+              <dt data-text="grandTotalLabel">Total with tax</dt>
+              <dd id="valGrandTotal" dir="ltr">$113.00</dd>
+            </div>
+          </dl>
 
-      <div class="card result-card" aria-live="polite">
-        <div class="headline-box">
-          <span id="primaryResultLabel" class="headline-label" data-text="primaryResultFwd">Total with tax (CAD)</span>
-          <output id="primaryResultValue" class="headline-value" dir="ltr">$113.00</output>
-        </div>
+          <p id="provinceNote" class="province-note" hidden></p>
 
-        <dl class="breakdown">
-          <div class="bk-row">
-            <dt data-text="subtotalLabel">Pre-tax subtotal</dt>
-            <dd id="valSubtotal" dir="ltr">$100.00</dd>
-          </div>
-          <div id="taxRows" class="bk-tax-group"></div>
-          <div class="bk-row bk-total-tax">
-            <dt id="labelTotalTax">Total sales tax (13%)</dt>
-            <dd id="valTotalTax" dir="ltr">$13.00</dd>
-          </div>
-          <div class="bk-row bk-grand">
-            <dt data-text="grandTotalLabel">Total with tax</dt>
-            <dd id="valGrandTotal" dir="ltr">$113.00</dd>
-          </div>
-        </dl>
+          <details id="formulaTrace" class="ck-trace">
+            <summary data-text="traceSummary">Formula &amp; rounding</summary>
+            <ul class="ck-trace-list">
+              <li>
+                <span data-text="traceRuleLabel">Active rule pack</span>
+                <strong id="traceRuleVal" dir="ltr">ca-2025apr-2026</strong>
+              </li>
+              <li>
+                <span data-text="traceRoundingLabel">Rounding</span>
+                <strong data-text="traceRoundingVal">Nearest $0.01 (HALF_UP)</strong>
+              </li>
+              <li>
+                <span data-text="traceFormulaLabel">Formula</span>
+                <strong id="traceFormulaVal" dir="ltr">HST = round(sub × 13%)</strong>
+              </li>
+            </ul>
+          </details>
 
-        <p id="provinceNote" class="province-note" hidden></p>
+          <div class="action-row">
+            <button id="copySummary" type="button" class="primary-btn" data-text="copySummary">Copy breakdown</button>
+            <button id="exportCsvBtn" type="button" class="secondary-btn compact-btn" data-text="exportCsv">CSV</button>
+            <button id="shareLink" type="button" class="secondary-btn" data-text="shareLink">Share link</button>
+          </div>
 
-        <div class="action-row">
-          <button id="copySummary" type="button" class="primary-btn" data-text="copySummary">Copy breakdown</button>
-          <button id="shareLink" type="button" class="secondary-btn" data-text="shareLink">Share link</button>
+          <div id="copyFallbackBox" class="ck-copy-fallback" hidden>
+            <div class="ck-copy-fallback-head">
+              <small data-text="copyManualHint">Clipboard restricted — copy manually below:</small>
+              <button id="closeCopyFallbackBtn" type="button" class="quiet-btn compact-btn" data-text="closeCopyBox">Hide</button>
+            </div>
+            <textarea id="copyFallbackArea" readonly rows="4" aria-label="Copy fallback"></textarea>
+          </div>
         </div>
       </div>
 
@@ -135,6 +176,7 @@
       </details>
 
       <p class="disclaimer" data-text="disclaimer"></p>
+      <small class="law-source" dir="ltr"></small>
     </section>
 
     <section id="panelTracker" role="tabpanel" aria-labelledby="tabTracker" hidden>
@@ -147,7 +189,7 @@
           </div>
         </div>
 
-        <div class="gauge-box">
+        <div id="trackerGaugeBox" class="gauge-box">
           <div class="gauge-top">
             <strong id="trackerSummary" class="tabular" dir="ltr">$0.00 / $30,000</strong>
             <span id="trackerPct" class="tabular" dir="ltr">0.0%</span>
@@ -163,33 +205,35 @@
           <p id="verdictDetail"></p>
         </div>
 
+        <p id="trackerError" class="field-error" role="alert" data-text="quarterInvalidHint" hidden>Enter non-negative CAD revenue amounts up to 999,999,999.99 (max 2 decimals).</p>
+
         <div class="quarter-grid">
           <div class="q-field">
             <label id="labelQ0" for="q0">Q1</label>
             <div class="money-row">
               <span class="currency-prefix" dir="ltr">$</span>
-              <input id="q0" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+              <input id="q0" size="1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
             </div>
           </div>
           <div class="q-field">
             <label id="labelQ1" for="q1">Q2</label>
             <div class="money-row">
               <span class="currency-prefix" dir="ltr">$</span>
-              <input id="q1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+              <input id="q1" size="1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
             </div>
           </div>
           <div class="q-field">
             <label id="labelQ2" for="q2">Q3</label>
             <div class="money-row">
               <span class="currency-prefix" dir="ltr">$</span>
-              <input id="q2" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+              <input id="q2" size="1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
             </div>
           </div>
           <div class="q-field">
             <label id="labelQ3" for="q3">Q4</label>
             <div class="money-row">
               <span class="currency-prefix" dir="ltr">$</span>
-              <input id="q3" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+              <input id="q3" size="1" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
             </div>
           </div>
         </div>
@@ -206,6 +250,7 @@
       </div>
 
       <p class="disclaimer" data-text="disclaimer"></p>
+      <small class="law-source" dir="ltr"></small>
     </section>
   </main>
 
@@ -232,6 +277,7 @@
       <h3 data-text="helpTrackerTitle">CRA $30,000 Small-Supplier Rules</h3>
       <p data-text="helpTrackerBody"></p>
       <p class="disclaimer" data-text="disclaimer"></p>
+      <small class="law-source" dir="ltr"></small>
     </div>
 
     <!-- web:install -->
@@ -259,7 +305,7 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">View TaiOne’s other apps ↗</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">View TaiOne’s other apps ↗</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=ca-gst-hst&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
